@@ -625,6 +625,7 @@ body{background:var(--bg0);color:var(--text1)}
         <option value="de_ancient">Ancient</option>
         <option value="de_vertigo">Vertigo</option>
         <option value="de_train">Train</option>
+        <option value="de_cache">Cache</option>
       </select>
       <div class="tsep"></div>
       <input id="zoom-input" type="number" value="100" min="30" max="800" step="5" data-tip="Zoom %"/>
@@ -654,6 +655,7 @@ body{background:var(--bg0);color:var(--text1)}
         <option value="de_ancient">Ancient</option>
         <option value="de_vertigo">Vertigo</option>
         <option value="de_train">Train</option>
+        <option value="de_cache">Cache</option>
       </select>
     </div>
 
@@ -999,6 +1001,7 @@ const MAP_URLS = {
   de_ancient:  BASE+'de_ancient_radar_psd.png',
   de_vertigo:  BASE+'de_vertigo_radar_psd.png',
   de_train:    BASE+'de_train_radar_psd.png',
+  de_cache:    BASE+'de_cache_radar_psd.png',
 };
 
 const PLAYER_COLORS = {
@@ -1017,7 +1020,7 @@ const PC_HEX = {blue:'#4a9ed8',orange:'#e05500',purple:'#9955dd',green:'#33bb44'
 
 const MAP_SCALE = {
   de_mirage:5.00,de_inferno:4.90,de_dust2:4.40,de_nuke:7.00,
-  de_overpass:5.20,de_anubis:5.22,de_ancient:5.00,de_vertigo:4.00,de_train:5.00,
+  de_overpass:5.20,de_anubis:5.22,de_ancient:5.00,de_vertigo:4.00,de_train:5.00,de_cache:5.00,
 };
 const SMOKE_WR=144, MOLOTOV_WR=100;
 function smokeRadiusPx()  { return SMOKE_WR   / (MAP_SCALE[currentMap]||5); }
