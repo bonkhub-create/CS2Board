@@ -653,14 +653,15 @@ body{background:var(--bg0);color:var(--text1)}
           <circle cx="12" cy="12" r="1.5" fill="rgba(255,255,255,0.85)" stroke="none"/>
         </svg>
       </span><span class="tb-label">AWP Position</span></div>
-      <div class="tb-btn" data-tool="timer" data-tip="Place Time Marker"><span class="tb-icon">
+      <div class="tb-btn" data-tool="measure" data-tip="Timing Tool"><span class="tb-icon">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="13" r="7"/>
-          <polyline points="12,9 12,13 15,13"/>
-          <line x1="9" y1="2" x2="15" y2="2"/>
-          <line x1="12" y1="2" x2="12" y2="6"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="9" x2="3" y2="15"/>
+          <line x1="21" y1="9" x2="21" y2="15"/>
+          <line x1="12" y1="10" x2="12" y2="14"/>
+          <text x="12" y="8" font-size="5" fill="rgba(255,255,255,0.85)" stroke="none" text-anchor="middle" font-family="sans-serif">3.2s</text>
         </svg>
-      </span><span class="tb-label">Place Time Marker</span></div>
+      </span><span class="tb-label">Timing Tool</span></div>
     </div>
   </div>
 
@@ -695,6 +696,8 @@ body{background:var(--bg0);color:var(--text1)}
       <button class="top-btn save" id="save-btn" data-tip="Save to Library">Save</button>
       <button class="top-btn" id="new-btn" data-tip="New Board">New</button>
       <button class="top-btn" id="library-btn" data-tip="Browse Saved Strats">Library</button>
+      <div class="tsep"></div>
+      <button class="top-btn active" id="spawns-btn" data-tip="Toggle Spawn Points">Spawns</button>
     </div>
 
     <!-- Mobile top strip -->
@@ -832,12 +835,12 @@ body{background:var(--bg0);color:var(--text1)}
           <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>
         </svg>
       </div>
-      <div class="mb" data-mob-tool="timer" title="Time Marker">
+      <div class="mb" data-mob-tool="measure" title="Timing Tool">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="13" r="7"/>
-          <polyline points="12,9 12,13 15,13"/>
-          <line x1="9" y1="2" x2="15" y2="2"/>
-          <line x1="12" y1="2" x2="12" y2="6"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="9" x2="3" y2="15"/>
+          <line x1="21" y1="9" x2="21" y2="15"/>
+          <line x1="12" y1="10" x2="12" y2="14"/>
         </svg>
       </div>
       <div class="mb" data-mob-tool="waypoint" style="font-size:16px;font-weight:700;color:var(--accent)" title="Waypoint">①</div>
@@ -963,6 +966,9 @@ body{background:var(--bg0);color:var(--text1)}
       </button>
       <button class="mob-action-btn" id="mob-notes-btn">
         <span class="mob-action-icon">📝</span>Notes
+      </button>
+      <button class="mob-action-btn" id="mob-spawns-btn">
+        <span class="mob-action-icon">📍</span>Spawns
       </button>
       <button class="mob-action-btn danger" id="mob-clear-btn" style="grid-column:span 2">
         <span class="mob-action-icon">🗑</span>Clear Board
@@ -1093,6 +1099,7 @@ const MIN_Z=0.3,MAX_Z=8;
 let isPanning=false,panStart=null,panOrigin=null,spaceDown=false;
 let isDragging=false,dragOffset={x:0,y:0};
 let isDrawing=false,drawPath=[];
+let isMeasureDrawing=false,measurePath=[]; // freehand timing tool state
 
 /* ═══════════════════════════════════════════
    RESIZE
@@ -1186,6 +1193,29 @@ cv.addEventListener('wheel',e=>{
 /* ═══════════════════════════════════════════
    RENDER
 ═══════════════════════════════════════════ */
+function drawSpawns(){
+  const data = SPAWN_POINTS[currentMap];
+  if(!data || !mapLoaded) return;
+  const sz = Math.max(3, Math.round(5 * Math.min(vz, 2)));
+  const lw = Math.max(0.6, sz * 0.22);
+  ctx.save();
+  ctx.lineWidth = lw;
+  ctx.fillStyle   = 'rgba(30,100,220,0.82)';
+  ctx.strokeStyle = '#90c8ff';
+  for(const [px,py] of data.CT){
+    const sx=vx+px*vz, sy=vy+py*vz;
+    ctx.fillRect(sx-sz,sy-sz,sz*2,sz*2);
+    ctx.strokeRect(sx-sz,sy-sz,sz*2,sz*2);
+  }
+  ctx.fillStyle   = 'rgba(200,150,0,0.82)';
+  ctx.strokeStyle = '#ffe090';
+  for(const [px,py] of data.T){
+    const sx=vx+px*vz, sy=vy+py*vz;
+    ctx.fillRect(sx-sz,sy-sz,sz*2,sz*2);
+    ctx.strokeRect(sx-sz,sy-sz,sz*2,sz*2);
+  }
+  ctx.restore();
+}
 function render(){
   ctx.clearRect(0,0,W,H);
   ctx.fillStyle='#0d0f14'; ctx.fillRect(0,0,W,H);
@@ -1198,6 +1228,7 @@ function render(){
     ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.fillText('Loading map radar...',W/2,H/2);
   }
+  if(showSpawns) drawSpawns();
   for(const el of elements) drawEl(el,el===selectedEl);
   if(isDrawing&&drawPath.length>1){
     const previewPts=drawPath.map(p=>toScreen(p.x,p.y));
@@ -1219,9 +1250,15 @@ function render(){
       ctx.stroke(); ctx.setLineDash([]);
     }
   }
+  // Live timing tool freehand preview
+  if(isMeasureDrawing&&measurePath.length>1){
+    const tmpEl={type:'measure',points:measurePath};
+    drawMeasure(ctx,tmpEl,false,null);
+  }
   if(isRotatingPlayer) cv.style.cursor='crosshair';
   else if(isPanning) cv.style.cursor='grabbing';
   else if(spaceDown) cv.style.cursor='grab';
+  else if(currentTool==='measure') cv.style.cursor='crosshair';
   else if(currentTool==='select') cv.style.cursor='default';
   else cv.style.cursor='crosshair';
 }
@@ -1355,9 +1392,9 @@ function drawEl(el,sel){
   } else if(el.type==='icon'){
     const s=toScreen(el.x,el.y);
     drawIcon(el.icon,s.x,s.y,sel);
-  } else if(el.type==='timer'){
-    ctx.restore(); // restore before calling dedicated fn (it does its own save)
-    drawTimerMarker(null,el,sel,null,false);
+  } else if(el.type==='measure'){
+    ctx.restore();
+    drawMeasure(ctx,el,sel,null);
     return;
   } else if(el.type==='path'){
     if(el.points.length<2){ctx.restore();return;}
@@ -1607,99 +1644,137 @@ function drawNadeIcon(sx,sy,r,sel){ _drawNade(ctx,sx,sy,r,sel); }
 
 // ── Timer marker draw ────────────────────────────────────────────────────────
 // Renders a pill-shaped label with a clock icon and editable time string.
-// Element: {type:'timer', x, y, time:'0:00'}
-function drawTimerMarker(c,el,sel,z,forExport){
-  // Use the passed context+zoom for export, fall back to live ctx+vz
-  const _ctx  = c||ctx;
-  const _vz   = z||vz;
-  const s     = {x: vx+el.x*_vz, y: vy+el.y*_vz}; // vx/vy are set to export offsets during export
-  const label = el.time||'0:00';
-  const fs    = Math.max(9, Math.round(11*Math.min(_vz,2)));
-  const ICON  = Math.max(8, Math.round(10*Math.min(_vz,2)));
-  const PAD_H = Math.max(5, Math.round(7*Math.min(_vz,2)));
-  const PAD_V = Math.max(3, Math.round(4*Math.min(_vz,2)));
+// Measure element: {type:'measure', x1,y1, x2,y2}
+// ── CS2 knife-out run speed: 260 units/sec ──────────────────────────────────
+const CS2_RUN_SPEED = 260; // hammer units per second
 
-  _ctx.save();
-  _ctx.font = `600 ${fs}px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif`;
-  _ctx.textBaseline = 'middle';
-  const tw = _ctx.measureText(label).width;
-  const totalW = ICON + Math.round(4*Math.min(_vz,2)) + tw + PAD_H*2;
-  const totalH = fs + PAD_V*2;
-  const rx = totalH/2; // full pill
+let showSpawns = true;
+const SPAWN_POINTS = {
+  de_mirage: {
+    CT: [[302.0,721.8],[314.8,737.8],[290.8,702.6],[314.8,702.6],[290.8,737.8]],
+    T:  [[873.2,374.6],[873.2,393.8],[873.2,355.4],[873.2,336.2],[905.2,413.0],[905.2,336.2],[889.2,345.8],[889.2,404.0],[889.2,365.6],[889.2,384.8]],
+  },
+  de_dust2: {
+    CT: [[599.1,197.7],[638.6,183.2],[604.1,181.8],[621.4,172.5],[642.5,201.6]],
+    T:  [[340.0,907.5],[294.3,907.5],[375.9,916.8],[303.4,919.8],[390.0,926.1],[450.7,919.8],[465.5,927.7],[404.5,919.3],[318.2,927.7],[487.3,907.5],[332.0,919.8],[479.3,919.8],[441.6,907.5],[413.4,907.7],[368.0,903.9]],
+  },
+  de_ancient: {
+    CT: [[552.2,93.6],[539.4,87.2],[520.2,87.2],[501.0,87.2],[488.2,93.6]],
+    T:  [[486.6,877.6],[512.2,877.6],[473.8,890.4],[499.4,890.4],[525.0,890.4]],
+  },
+  de_anubis: {
+    CT: [[444.4,213.0],[466.7,231.4],[419.2,231.4],[459.0,217.6],[428.4,217.6]],
+    T:  [[490.8,925.5],[462.1,934.9],[498.9,945.6],[506.1,925.5],[508.0,937.9],[485.1,936.4],[477.4,945.6],[472.8,930.3],[455.9,962.5],[511.1,950.2]],
+  },
+  de_cache: {
+    CT: [[93.1,462.5],[109.1,432.0],[109.1,462.5],[93.1,432.0]],
+    T:  [[912.5,550.0],[926.2,618.5],[916.5,594.7],[923.1,566.4],[893.8,578.4]],
+  },
+  de_nuke: {
+    CT: [[851.0,461.6],[862.6,461.6],[852.1,484.4],[862.4,484.4],[857.9,473.0]],
+    T:  [[225.6,566.1],[231.6,578.1],[235.0,568.0],[235.0,558.9],[217.7,558.9],[215.1,569.9],[225.0,552.4],[215.1,550.3]],
+  },
+  de_inferno: {
+    CT: [[915.1,365.5],[930.4,380.6],[934.7,363.3],[927.1,350.4],[893.7,376.1],[906.1,386.3]],
+    T:  [[86.7,731.0],[115.7,702.0],[87.8,704.3],[102.2,700.0],[84.1,718.2]],
+  },
+  de_overpass: {
+    CT: [[506.2,200.2],[491.5,180.6],[491.9,194.4],[478.5,189.2],[507.9,185.4]],
+    T:  [[650.6,934.0],[661.5,969.8],[673.8,969.8],[647.7,956.0],[660.8,956.0]],
+  },
+  de_vertigo: {
+    CT: [[531.0,209.5],[494.8,225.0],[559.8,211.0],[577.0,205.5],[510.5,209.2]],
+    T:  [[432.2,753.2],[425.0,739.0],[439.2,723.0],[432.2,771.0],[416.5,780.5]],
+  },
+  de_train: {
+    CT: [[815.4,766.4],[805.8,724.8],[786.6,744.0],[794.6,763.2],[771.0,727.2],[763.8,764.6],[787.8,723.6],[803.8,745.6]],
+    T:  [[104.4,213.2],[88.8,206.0],[110.4,199.6],[95.4,191.6],[125.4,227.2],[112.2,187.2]],
+  },
+};
 
-  const x = s.x - totalW/2;
-  const y = s.y - totalH/2;
 
-  // Shadow for legibility on the map
-  _ctx.shadowColor='rgba(0,0,0,0.6)';
-  _ctx.shadowBlur=Math.max(2,4*Math.min(_vz,2));
-
-  // Pill background
-  _ctx.beginPath();
-  _ctx.roundRect(x, y, totalW, totalH, rx);
-  _ctx.fillStyle = sel ? '#0d1830' : '#0a1220';
-  _ctx.fill();
-
-  _ctx.shadowBlur=0;
-
-  // Pill border
-  _ctx.strokeStyle = sel ? '#0f7fff' : 'rgba(15,127,255,0.5)';
-  _ctx.lineWidth   = sel ? Math.max(1.5,1.5*Math.min(_vz,2)) : Math.max(1,1*Math.min(_vz,2));
-  _ctx.beginPath();
-  _ctx.roundRect(x, y, totalW, totalH, rx);
-  _ctx.stroke();
-
-  // Clock icon (SVG-style in canvas)
-  const iconX = x + PAD_H;
-  const iconCX = iconX + ICON/2;
-  const iconCY = s.y;
-  const iconR  = ICON*0.44;
-  _ctx.strokeStyle = 'rgba(15,127,255,0.8)';
-  _ctx.lineWidth   = Math.max(0.8, ICON*0.1);
-  _ctx.lineCap='round'; _ctx.lineJoin='round';
-  // Circle
-  _ctx.beginPath(); _ctx.arc(iconCX, iconCY, iconR, 0, Math.PI*2); _ctx.stroke();
-  // Hands: 12 o'clock short hand + 3 o'clock long hand
-  _ctx.beginPath();
-  _ctx.moveTo(iconCX, iconCY);
-  _ctx.lineTo(iconCX, iconCY - iconR*0.65);
-  _ctx.stroke();
-  _ctx.beginPath();
-  _ctx.moveTo(iconCX, iconCY);
-  _ctx.lineTo(iconCX + iconR*0.55, iconCY);
-  _ctx.stroke();
-
-  // Time label
-  const textX = iconX + ICON + Math.round(4*Math.min(_vz,2));
-  _ctx.fillStyle = sel ? '#80c8ff' : '#a0c8f0';
-  _ctx.textAlign = 'left';
-  _ctx.fillText(label, textX, s.y);
-
-  // Selection glow ring
-  if(sel){
-    _ctx.strokeStyle='rgba(15,127,255,0.25)';
-    _ctx.lineWidth=Math.max(3,5*Math.min(_vz,2));
-    _ctx.beginPath();
-    _ctx.roundRect(x-3, y-3, totalW+6, totalH+6, rx+3);
-    _ctx.stroke();
-  }
-
-  _ctx.restore();
+// Given a measure element, compute real-world distance in units and time in seconds
+function measureCalc(el){
+  // Sum all segment lengths along the freeform path
+  const pts = el.points || [];
+  let pixelDist = 0;
+  for(let i=1;i<pts.length;i++) pixelDist+=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);
+  const scale = MAP_SCALE[currentMap] || 5;
+  const worldUnits = pixelDist * scale;
+  const seconds = worldUnits / CS2_RUN_SPEED;
+  return { worldUnits, seconds, pixelDist };
 }
 
-// Returns {x,y,w,h} bounding box of a timer marker in screen coords
-function timerMarkerBounds(el){
-  const s={x:vx+el.x*vz, y:vy+el.y*vz};
-  const label=el.time||'0:00';
-  const fs=Math.max(9,Math.round(11*Math.min(vz,2)));
-  const ICON=Math.max(8,Math.round(10*Math.min(vz,2)));
-  const PAD_H=Math.max(5,Math.round(7*Math.min(vz,2)));
-  const PAD_V=Math.max(3,Math.round(4*Math.min(vz,2)));
-  ctx.font=`600 ${fs}px -apple-system,sans-serif`;
-  const tw=ctx.measureText(label).width;
-  const totalW=ICON+Math.round(4*Math.min(vz,2))+tw+PAD_H*2;
-  const totalH=fs+PAD_V*2;
-  return{x:s.x-totalW/2, y:s.y-totalH/2, w:totalW, h:totalH};
+// Draw a timing tool element: freeform dashed path + endpoint dots + floating pill
+function drawMeasure(c, el, sel, _vz){
+  const __vz = _vz || vz;
+  const pts = (el.points||[]).map(p=>({x:vx+p.x*__vz, y:vy+p.y*__vz}));
+  if(pts.length < 2) return;
+  const { seconds } = measureCalc(el);
+  const label = seconds.toFixed(1) + 's';
+  const lw = Math.max(1, 1.8*Math.min(__vz,2));
+
+  c.save();
+
+  // Freeform dashed path
+  c.strokeStyle = sel ? '#0f7fff' : 'rgba(15,127,255,0.75)';
+  c.lineWidth = lw;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  c.setLineDash([Math.max(4,6*Math.min(__vz,2)), Math.max(3,4*Math.min(__vz,2))]);
+  c.beginPath(); c.moveTo(pts[0].x,pts[0].y);
+  for(let i=1;i<pts.length;i++) c.lineTo(pts[i].x,pts[i].y);
+  c.stroke();
+  c.setLineDash([]);
+
+  // Endpoint dots
+  const dotR = Math.max(3,4*Math.min(__vz,2));
+  [pts[0], pts[pts.length-1]].forEach(p=>{
+    c.beginPath(); c.arc(p.x,p.y,dotR,0,Math.PI*2);
+    c.fillStyle='#0f7fff'; c.fill();
+    c.strokeStyle='#06080d'; c.lineWidth=Math.max(1,1.5*Math.min(__vz,2)); c.stroke();
+  });
+
+  // Find midpoint along the path by cumulative length
+  let total=0;
+  const lens=[0];
+  for(let i=1;i<pts.length;i++){lens.push(total+=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y));}
+  const half=total/2;
+  let mx=pts[0].x,my=pts[0].y;
+  for(let i=1;i<pts.length;i++){
+    if(lens[i]>=half){
+      const t=(half-lens[i-1])/(lens[i]-lens[i-1]);
+      mx=pts[i-1].x+(pts[i].x-pts[i-1].x)*t;
+      my=pts[i-1].y+(pts[i].y-pts[i-1].y)*t;
+      break;
+    }
+  }
+
+  // Floating pill above path midpoint
+  const fs = Math.max(9, Math.round(11*Math.min(__vz,2)));
+  c.font = `700 ${fs}px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif`;
+  c.textBaseline='middle'; c.textAlign='left';
+  const tw = c.measureText(label).width;
+  const PH=Math.max(5,7*Math.min(__vz,2)), PV=Math.max(3,4*Math.min(__vz,2));
+  const pw=tw+PH*2, ph=fs+PV*2, rx=ph/2;
+  const px=mx-pw/2, py=my-ph/2-Math.max(8,12*Math.min(__vz,2));
+
+  c.shadowColor='rgba(0,0,0,0.7)'; c.shadowBlur=Math.max(2,4*Math.min(__vz,2));
+  c.beginPath(); c.roundRect(px,py,pw,ph,rx);
+  c.fillStyle = sel ? '#0d1830' : '#0a1525'; c.fill(); c.shadowBlur=0;
+
+  c.strokeStyle = sel ? '#0f7fff' : 'rgba(15,127,255,0.6)';
+  c.lineWidth = Math.max(1,1.5*Math.min(__vz,2));
+  c.beginPath(); c.roundRect(px,py,pw,ph,rx); c.stroke();
+
+  c.fillStyle = sel ? '#80c8ff' : '#a8d4ff';
+  c.fillText(label, px+PH, py+ph/2);
+
+  if(sel){
+    c.strokeStyle='rgba(15,127,255,0.2)';
+    c.lineWidth=Math.max(4,6*Math.min(__vz,2));
+    c.beginPath(); c.roundRect(px-3,py-3,pw+6,ph+6,rx+3); c.stroke();
+  }
+  c.restore();
 }
 
 function wrapTextLines(ctx, text, maxW){
@@ -1745,9 +1820,15 @@ function hitTest(spos){
     const el=elements[i];
     if(el.type==='player'||el.type==='icon'||el.type==='waypoint'){
       if(Math.hypot(wp.x-el.x,wp.y-el.y)<tol) return el;
-    } else if(el.type==='timer'){
-      const b=timerMarkerBounds(el);
-      if(spos.x>=b.x-4&&spos.x<=b.x+b.w+4&&spos.y>=b.y-4&&spos.y<=b.y+b.h+4) return el;
+    } else if(el.type==='measure'){
+      const mpts=(el.points||[]).map(p=>({x:vx+p.x*vz,y:vy+p.y*vz}));
+      const lineTol=12;
+      for(let i=0;i<mpts.length-1;i++){
+        const ax=mpts[i].x,ay=mpts[i].y,bx=mpts[i+1].x,by=mpts[i+1].y;
+        const dx=bx-ax,dy=by-ay,len2=dx*dx+dy*dy;
+        const t=len2?Math.max(0,Math.min(1,((spos.x-ax)*dx+(spos.y-ay)*dy)/len2)):0;
+        if(Math.hypot(spos.x-ax-t*dx,spos.y-ay-t*dy)<lineTol) return el;
+      }
     } else if(el.type==='smokezone'||el.type==='molotovzone'){
       if(Math.hypot(wp.x-el.x,wp.y-el.y)<el.r+tol) return el;
     } else if(el.type==='text'){
@@ -1812,13 +1893,12 @@ function updateSidebar(el){
     h=`<div class="si-row">Type: <span>Smoke Zone</span></div>`;
   } else if(el.type==='molotovzone'){
     h=`<div class="si-row">Type: <span>Molotov Zone</span></div>`;
-  } else if(el.type==='timer'){
-    h=`<div class="si-row">Type: <span>Time Marker</span></div>`;
-    h+=`<div style="margin-top:8px;font-size:10px;color:var(--text3);margin-bottom:5px">Time</div>`;
-    h+=`<input id="timer-input" type="text" value="${el.time||'0:00'}" placeholder="0:00" maxlength="8"
-         style="width:100%;background:var(--bg2);color:var(--text1);border:1px solid var(--border2);
-         border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;outline:none;font-family:inherit;
-         text-align:center;letter-spacing:.04em">`;
+  } else if(el.type==='measure'){
+    const {seconds,worldUnits} = measureCalc(el);
+    h=`<div class="si-row">Type: <span>Timing Tool</span></div>`;
+    h+=`<div class="si-row">Distance: <span>${Math.round(worldUnits)} u</span></div>`;
+    h+=`<div class="si-row">Time: <span>${seconds.toFixed(2)}s</span></div>`;
+    h+=`<div style="margin-top:4px;font-size:10px;color:var(--text3)">Knife-out run speed (260 u/s)</div>`;
   } else if(el.type==='icon'){
     h=`<div class="si-row">Type: <span>${el.icon.charAt(0).toUpperCase()+el.icon.slice(1)}</span></div>`;
   } else if(el.type==='path'){
@@ -1837,14 +1917,7 @@ function updateSidebar(el){
     pushUndo();elements=elements.filter(e=>e!==selectedEl);
     selectedEl=null;updateSidebar(null);render();
   };
-  const timerInput=document.getElementById('timer-input');
-  if(timerInput){
-    timerInput.addEventListener('input',()=>{
-      if(!selectedEl||selectedEl.type!=='timer') return;
-      selectedEl.time=timerInput.value; render();
-    });
-    timerInput.addEventListener('focus',()=>timerInput.select());
-  }
+  // measure tool has no editable input
   const playerNameInput=document.getElementById('player-name-input');
   if(playerNameInput){
     playerNameInput.addEventListener('input',()=>{
@@ -1904,7 +1977,7 @@ function updateMobSelSheet(){
     :selectedEl.type==='waypoint'?`Waypoint #${selectedEl.num}`
     :selectedEl.type==='smokezone'?'Smoke Zone'
     :selectedEl.type==='molotovzone'?'Molotov Zone'
-    :selectedEl.type==='timer'?`Time Marker (${selectedEl.time||'0:00'})`
+    :selectedEl.type==='measure'?`Timing Tool (${measureCalc(selectedEl).seconds.toFixed(1)}s)`
     :selectedEl.type==='icon'?selectedEl.icon.charAt(0).toUpperCase()+selectedEl.icon.slice(1)
     :selectedEl.type==='path'?(selectedEl.arrow?'Arrow':'Path')
     :selectedEl.type==='text'?`Text: "${selectedEl.text.slice(0,20)}"`
@@ -1943,13 +2016,11 @@ function updateMobSelSheet(){
     h+=`<input type="range" id="mob-fs-slider" min="8" max="72" step="1" value="${fs}" style="width:100%;accent-color:var(--accent);margin-bottom:8px">`;
     h+=`<button class="mob-done-btn" id="mob-edit-text-btn" style="margin-bottom:0">✏ Edit text</button>`;
   }
-  if(selectedEl.type==='timer'){
-    h+=`<div class="mob-color-section-label" style="margin-top:10px">Time</div>`;
-    h+=`<input id="mob-timer-input" type="text" value="${selectedEl.time||'0:00'}" placeholder="0:00" maxlength="8"
-         inputmode="decimal"
-         style="width:100%;background:var(--bg2);color:var(--text1);border:1px solid var(--border2);
-         border-radius:999px;padding:10px 16px;font-size:18px;font-weight:700;outline:none;font-family:inherit;
-         text-align:center;letter-spacing:.06em;-webkit-appearance:none">`;
+  if(selectedEl.type==='measure'){
+    const {seconds,worldUnits}=measureCalc(selectedEl);
+    h+=`<div class="mob-color-section-label" style="margin-top:10px">Measurement</div>`;
+    h+=`<div style="text-align:center;font-size:28px;font-weight:700;color:#0f7fff;letter-spacing:.04em;margin:8px 0">${seconds.toFixed(1)}s</div>`;
+    h+=`<div style="text-align:center;font-size:12px;color:var(--text2)">${Math.round(worldUnits)} units · knife-out run</div>`;
   }
   info.innerHTML=h;
 
@@ -1968,14 +2039,7 @@ function updateMobSelSheet(){
       if(txt!==null&&txt.trim()){pushUndo();selectedEl.text=txt.trim();updateMobSelSheet();render();}
     };
   }
-  const mobTimerInput=document.getElementById('mob-timer-input');
-  if(mobTimerInput){
-    mobTimerInput.addEventListener('input',()=>{
-      if(!selectedEl||selectedEl.type!=='timer') return;
-      selectedEl.time=mobTimerInput.value; render();
-    });
-    mobTimerInput.addEventListener('focus',()=>mobTimerInput.select());
-  }
+  // measure tool has no editable input (mobile)
   const mobPlayerName=document.getElementById('mob-player-name');
   if(mobPlayerName){
     mobPlayerName.addEventListener('input',()=>{
@@ -2030,8 +2094,8 @@ function playerHandlePos(el){
   return{x:s.x+Math.cos(angle)*handleDist, y:s.y+Math.sin(angle)*handleDist, r:Math.max(6,r*0.85)};
 }
 
-const PLACE_TOOLS=new Set(['teammate','enemy','smokezone','molotovzone','flash','nade','bomb','sniper','waypoint','text','timer']);
-const DRAW_TOOLS=new Set(['draw','arrow',...PLACE_TOOLS]);
+const PLACE_TOOLS=new Set(['teammate','enemy','smokezone','molotovzone','flash','nade','bomb','sniper','waypoint','text']);
+const DRAW_TOOLS=new Set(['draw','arrow','measure',...PLACE_TOOLS]);
 
 function touchDist(t){ return Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY); }
 function touchMid(t,r){ return{x:(t[0].clientX+t[1].clientX)/2-r.left,y:(t[0].clientY+t[1].clientY)/2-r.top}; }
@@ -2276,8 +2340,11 @@ function onDown(e){
       elements.push({type:'player',x:wpos.x,y:wpos.y,team:'teammate',enemy:false,color:currentPlayerColor});
     } else if(currentTool==='enemy'){
       elements.push({type:'player',x:wpos.x,y:wpos.y,team:'enemy',enemy:true,color:'grey'});
-    } else if(currentTool==='timer'){
-      elements.push({type:'timer',x:wpos.x,y:wpos.y,time:'0:00'});
+    } else if(currentTool==='measure'){
+      // Freehand: start drawing on mousedown
+      isMeasureDrawing=true;
+      measurePath=[wpos];
+      render(); return;
     } else {
       elements.push({type:'icon',x:wpos.x,y:wpos.y,icon:currentTool});
     }
@@ -2288,6 +2355,13 @@ function onDown(e){
 function onMove(e){
   const spos=getPos(e);
   const wpos=toWorld(spos.x,spos.y);
+  // Accumulate freehand timing path
+  if(isMeasureDrawing&&currentTool==='measure'){
+    const last=measurePath[measurePath.length-1];
+    if(Math.hypot(wpos.x-last.x,wpos.y-last.y)>3/vz){
+      measurePath.push(wpos); render();
+    }
+  }
   if(isRotatingPlayer&&rotateEl){
     // Angle = direction from player centre to mouse position
     const s=toScreen(rotateEl.x,rotateEl.y);
@@ -2323,6 +2397,12 @@ function onUp(e){
   if(isResizingText){isResizingText=false;resizeEl=null;render();return;}
   if(e&&e.button===1){middleDown=false;if(isDragging)isDragging=false;if(isPanning)isPanning=false;render();return;}
   if(isPanning){isPanning=false;render();return;}
+  if(isMeasureDrawing&&measurePath.length>1){
+    pushUndo();
+    elements.push({type:'measure',points:[...measurePath]});
+    isMeasureDrawing=false; measurePath=[]; render(); return;
+  }
+  isMeasureDrawing=false; measurePath=[];
   if(isDrawing&&drawPath.length>2){
     pushUndo();
     elements.push({type:'path',points:[...drawPath],color:currentColor,arrow:currentTool==='arrow'});
@@ -2391,6 +2471,7 @@ document.getElementById('export-btn').addEventListener('click',doExport);
 document.getElementById('save-btn').addEventListener('click',doSave);
 document.getElementById('new-btn').addEventListener('click',doNew);
 document.getElementById('library-btn').addEventListener('click',openLibrary);
+document.getElementById('spawns-btn').addEventListener('click',()=>{ showSpawns=!showSpawns; document.getElementById('spawns-btn').classList.toggle('active',showSpawns); render(); });
 
 /* ═══════════════════════════════════════════
    SHARED ACTIONS
@@ -2474,10 +2555,11 @@ function doExport(){
       const th=el.height||(fs*1.8);
       minWX=Math.min(minWX,el.x); minWY=Math.min(minWY,el.y);
       maxWX=Math.max(maxWX,el.x+tw); maxWY=Math.max(maxWY,el.y+th);
-    } else if(el.type==='timer'){
-      const pad=24; // world-space half-width estimate for the pill
-      minWX=Math.min(minWX,el.x-pad); minWY=Math.min(minWY,el.y-10);
-      maxWX=Math.max(maxWX,el.x+pad); maxWY=Math.max(maxWY,el.y+10);
+    } else if(el.type==='measure'){
+      (el.points||[]).forEach(p=>{
+        minWX=Math.min(minWX,p.x); minWY=Math.min(minWY,p.y);
+        maxWX=Math.max(maxWX,p.x); maxWY=Math.max(maxWY,p.y);
+      });
     }
   });
 
@@ -2739,10 +2821,8 @@ function drawElToCtx(c,el,sel,z){
       c.font=`${fs}px serif`; c.textAlign='center'; c.textBaseline='middle';
       c.fillText('💥',s.x,s.y);
     }
-  } else if(el.type==='timer'){
-    // Reuse the shared draw function — pass the export context + zoom
-    // We set vx/vy to 0 for export (toS already accounts for offset via vx/vy which are set to export vals)
-    drawTimerMarker(c,el,false,z,true);
+  } else if(el.type==='measure'){
+    drawMeasure(c,el,false,z);
   } else if(el.type==='path'){
     if(el.points.length<2) return;
     const lw=2.2;
@@ -3061,6 +3141,7 @@ document.getElementById('mob-lib-btn').addEventListener('click',()=>{ closeSheet
 document.getElementById('mob-export-btn').addEventListener('click',()=>{ closeSheet('mob-actions-overlay'); doExport(); });
 document.getElementById('mob-share-btn').addEventListener('click',()=>{ closeSheet('mob-actions-overlay'); doShare(); });
 document.getElementById('mob-new-btn').addEventListener('click',()=>{ closeSheet('mob-actions-overlay'); doNew(); });
+document.getElementById('mob-spawns-btn').addEventListener('click',()=>{ showSpawns=!showSpawns; document.getElementById('spawns-btn')?.classList.toggle('active',showSpawns); render(); closeSheet('mob-actions-overlay'); showToast(showSpawns?'Spawns on ✓':'Spawns off'); });
 document.getElementById('mob-clear-btn').addEventListener('click',()=>{ closeSheet('mob-actions-overlay'); doClear(); });
 
 // Sync mob-sname ↔ desktop sname
