@@ -1200,18 +1200,14 @@ function drawSpawns(){
   const lw = Math.max(0.6, sz * 0.22);
   ctx.save();
   ctx.lineWidth = lw;
-  ctx.fillStyle   = 'rgba(30,100,220,0.82)';
   ctx.strokeStyle = '#90c8ff';
   for(const [px,py] of data.CT){
     const sx=vx+px*vz, sy=vy+py*vz;
-    ctx.fillRect(sx-sz,sy-sz,sz*2,sz*2);
     ctx.strokeRect(sx-sz,sy-sz,sz*2,sz*2);
   }
-  ctx.fillStyle   = 'rgba(200,150,0,0.82)';
   ctx.strokeStyle = '#ffe090';
   for(const [px,py] of data.T){
     const sx=vx+px*vz, sy=vy+py*vz;
-    ctx.fillRect(sx-sz,sy-sz,sz*2,sz*2);
     ctx.strokeRect(sx-sz,sy-sz,sz*2,sz*2);
   }
   ctx.restore();
