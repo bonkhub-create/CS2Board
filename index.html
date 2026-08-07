@@ -315,6 +315,49 @@ body{background:var(--bg0);color:var(--text1)}
 .clr-swatch.active{border-color:#fff;}
 
 /* ── Toast ── */
+/* ── Controls key ── */
+#controls-key{
+  position:relative;
+  display:inline-flex;align-items:center;
+}
+#controls-toggle{
+  background:none;border:none;
+  color:var(--text3);font-size:11px;font-weight:600;padding:3px 6px;
+  cursor:pointer;user-select:none;
+  display:flex;align-items:center;gap:4px;letter-spacing:.02em;
+  border-radius:var(--r);transition:color .1s,background .1s;
+}
+#controls-toggle:hover{color:var(--text1);background:var(--bg3);}
+#controls-panel{
+  display:none;
+  position:fixed;
+  background:var(--bg1);border:1px solid var(--border2);border-radius:12px;
+  padding:14px 16px;width:260px;
+  box-shadow:0 8px 32px rgba(0,0,0,.6);
+  pointer-events:none;
+  z-index:600;
+  /* JS will position this via data attrs; fallback: */
+  top:80px;right:200px;
+}
+#controls-key:hover #controls-panel{display:block;}
+.ck-section{margin-bottom:10px;}
+.ck-section:last-child{margin-bottom:0;}
+.ck-heading{font-size:9px;font-weight:700;color:var(--text3);text-transform:uppercase;
+  letter-spacing:.1em;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--border);}
+.ck-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  padding:2px 0;font-size:11px;color:var(--text2);}
+.ck-label{flex:1;line-height:1.4;}
+.ck-keys{display:flex;align-items:center;gap:3px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;}
+.ck-key{
+  background:var(--bg3);border:1px solid var(--border2);border-radius:4px;
+  padding:1px 5px;font-size:10px;font-weight:600;color:var(--text1);
+  white-space:nowrap;line-height:1.5;
+}
+.ck-dim{font-size:10px;color:var(--text3);}
+
+/* Hide on mobile */
+@media(max-width:768px){#controls-key{display:none;}}
+
 #toast{
   position:fixed;bottom:calc(28px + var(--safe-bottom));left:50%;
   transform:translateX(-50%) translateY(64px);
@@ -721,6 +764,34 @@ body{background:var(--bg0);color:var(--text1)}
     <div id="board">
       <div id="cvwrap"><canvas id="cv"></canvas></div>
       <div id="sidebar">
+        <div id="controls-key">
+          <button id="controls-toggle">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            Controls
+          </button>
+          <div id="controls-panel">
+            <div class="ck-section">
+              <div class="ck-heading">Mouse</div>
+              <div class="ck-row"><span class="ck-label">Draw / place</span><span class="ck-keys"><span class="ck-key">L click</span></span></div>
+              <div class="ck-row"><span class="ck-label">Delete element</span><span class="ck-keys"><span class="ck-key">R click</span></span></div>
+              <div class="ck-row"><span class="ck-label">Select &amp; drag</span><span class="ck-keys"><span class="ck-key">M click</span></span></div>
+            </div>
+            <div class="ck-section">
+              <div class="ck-heading">Keyboard</div>
+              <div class="ck-row"><span class="ck-label">Undo</span><span class="ck-keys"><span class="ck-key">Ctrl</span><span class="ck-dim">+</span><span class="ck-key">Z</span></span></div>
+              <div class="ck-row"><span class="ck-label">Delete selected</span><span class="ck-keys"><span class="ck-key">Del</span></span></div>
+              <div class="ck-row"><span class="ck-label">Pan map</span><span class="ck-keys"><span class="ck-key">Space</span><span class="ck-dim">+ drag</span></span></div>
+              <div class="ck-row"><span class="ck-label">Zoom</span><span class="ck-keys"><span class="ck-key">Scroll</span></span></div>
+              <div class="ck-row"><span class="ck-label">Pan (trackpad)</span><span class="ck-keys"><span class="ck-key">2-finger</span></span></div>
+              <div class="ck-row"><span class="ck-label">Reset zoom</span><span class="ck-keys"><span class="ck-key">0</span></span></div>
+            </div>
+            <div class="ck-section">
+              <div class="ck-heading">Players</div>
+              <div class="ck-row"><span class="ck-label">Facing direction</span><span class="ck-keys"><span class="ck-dim">Select → drag gold handle</span></span></div>
+              <div class="ck-row"><span class="ck-label">Add name</span><span class="ck-keys"><span class="ck-dim">Select → sidebar below</span></span></div>
+            </div>
+          </div>
+        </div>
         <div class="s-lbl">Selected</div>
         <div id="sel-info"><span style="color:var(--text3)">Click an element to select</span></div>
         <div id="map-status"></div>
@@ -1104,6 +1175,18 @@ let isMeasureDrawing=false,measurePath=[]; // freehand timing tool state
 /* ═══════════════════════════════════════════
    RESIZE
 ═══════════════════════════════════════════ */
+function positionControlsPanel(){
+  const key = document.getElementById('controls-key');
+  const panel = document.getElementById('controls-panel');
+  if(!key || !panel) return;
+  const r = key.getBoundingClientRect();
+  panel.style.top  = Math.round(r.top) + 'px';
+  panel.style.left = Math.round(r.left - 270) + 'px'; // 260px wide + 10px gap
+}
+// Reposition on hover
+document.getElementById('controls-key')?.addEventListener('mouseenter', positionControlsPanel);
+window.addEventListener('resize', positionControlsPanel);
+
 function resize(){
   W=wrap.offsetWidth; H=wrap.offsetHeight;
   cv.width=W; cv.height=H; render();
@@ -2415,9 +2498,12 @@ document.addEventListener('keydown',e=>{
   if((e.key==='Delete'||e.key==='Backspace')&&selectedEl&&document.activeElement===document.body){
     pushUndo();elements=elements.filter(el=>el!==selectedEl);selectedEl=null;updateSidebar(null);render();
   }
-  if(e.key==='='||e.key==='+'){zoomAt(W/2,H/2,1.2);e.preventDefault();}
-  if(e.key==='-'){zoomAt(W/2,H/2,1/1.2);e.preventDefault();}
-  if(e.key==='0'){fitMap();e.preventDefault();}
+  const inInput=document.activeElement&&['INPUT','TEXTAREA'].includes(document.activeElement.tagName)||document.activeElement?.contentEditable==='true';
+  if(!inInput){
+    if(e.key==='='||e.key==='+'){zoomAt(W/2,H/2,1.2);e.preventDefault();}
+    if(e.key==='-'){zoomAt(W/2,H/2,1/1.2);e.preventDefault();}
+    if(e.key==='0'){fitMap();e.preventDefault();}
+  }
 });
 document.addEventListener('keyup',e=>{if(e.code==='Space'){spaceDown=false;render();}});
 
@@ -3404,6 +3490,16 @@ document.getElementById('confirm-bg').addEventListener('click',e=>{
       if(btn) positionPopout(popouts[openPopout], btn);
     }
   });
+})();
+
+// Controls key toggle
+(function(){
+  const btn=document.getElementById('controls-toggle');
+  const panel=document.getElementById('controls-panel');
+  if(!btn||!panel) return;
+  btn.addEventListener('click',e=>{ e.stopPropagation(); panel.classList.toggle('open'); });
+  document.addEventListener('click',()=>panel.classList.remove('open'));
+  panel.addEventListener('click',e=>e.stopPropagation());
 })();
 
 resize();
