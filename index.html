@@ -588,6 +588,15 @@ body{background:var(--bg0);color:var(--text1)}
 
       <div class="tb-btn" data-tool="text" style="font-size:14px;font-weight:700;color:var(--text2)" data-tip="Add a Text Label"><span class="tb-icon">T</span><span class="tb-label">Add a Text Label</span></div>
       <div class="tb-btn" data-tool="waypoint" id="btn-waypoint" style="font-size:14px;font-weight:700;color:#e8c840" data-tip="Place Numbered Waypoint"><span class="tb-icon">①</span><span class="tb-label">Place Numbered Waypoint</span></div>
+      <div class="tb-btn" data-tool="measure" data-tip="Timing Tool"><span class="tb-icon">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="9" x2="3" y2="15"/>
+          <line x1="21" y1="9" x2="21" y2="15"/>
+          <line x1="12" y1="10" x2="12" y2="14"/>
+          <text x="12" y="8" font-size="5" fill="rgba(255,255,255,0.85)" stroke="none" text-anchor="middle" font-family="sans-serif">3.2s</text>
+        </svg>
+      </span><span class="tb-label">Timing Tool</span></div>
 
     </div>
     <div class="tp-sep"></div>
@@ -653,15 +662,6 @@ body{background:var(--bg0);color:var(--text1)}
           <circle cx="12" cy="12" r="1.5" fill="rgba(255,255,255,0.85)" stroke="none"/>
         </svg>
       </span><span class="tb-label">AWP Position</span></div>
-      <div class="tb-btn" data-tool="measure" data-tip="Timing Tool"><span class="tb-icon">
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="3" y1="12" x2="21" y2="12"/>
-          <line x1="3" y1="9" x2="3" y2="15"/>
-          <line x1="21" y1="9" x2="21" y2="15"/>
-          <line x1="12" y1="10" x2="12" y2="14"/>
-          <text x="12" y="8" font-size="5" fill="rgba(255,255,255,0.85)" stroke="none" text-anchor="middle" font-family="sans-serif">3.2s</text>
-        </svg>
-      </span><span class="tb-label">Timing Tool</span></div>
     </div>
   </div>
 
@@ -783,6 +783,14 @@ body{background:var(--bg0);color:var(--text1)}
           <path d="M4 18 C7 14 10 10 16 8"/><polyline points="11,7 17,7 17,13"/>
         </svg>
       </div>
+      <div class="mb" data-mob-tool="measure" title="Timing Tool">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="9" x2="3" y2="15"/>
+          <line x1="21" y1="9" x2="21" y2="15"/>
+          <line x1="12" y1="10" x2="12" y2="14"/>
+        </svg>
+      </div>
       <div class="mob-sep"></div>
       <!-- Players -->
       <div class="mb" data-mob-tool="teammate" title="Teammate">
@@ -833,14 +841,6 @@ body{background:var(--bg0);color:var(--text1)}
           <line x1="12" y1="3" x2="12" y2="8"/><line x1="12" y1="16" x2="12" y2="21"/>
           <line x1="3" y1="12" x2="8" y2="12"/><line x1="16" y1="12" x2="21" y2="12"/>
           <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>
-        </svg>
-      </div>
-      <div class="mb" data-mob-tool="measure" title="Timing Tool">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="3" y1="12" x2="21" y2="12"/>
-          <line x1="3" y1="9" x2="3" y2="15"/>
-          <line x1="21" y1="9" x2="21" y2="15"/>
-          <line x1="12" y1="10" x2="12" y2="14"/>
         </svg>
       </div>
       <div class="mb" data-mob-tool="waypoint" style="font-size:16px;font-weight:700;color:var(--accent)" title="Waypoint">①</div>
