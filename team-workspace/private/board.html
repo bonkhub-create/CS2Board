@@ -1,0 +1,3531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="theme-color" content="#100c11"/>
+<title>Stratboard · Tactical Editor</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='12' fill='%230d0f14'/><text x='50' y='78' font-family='Arial Black,Arial,sans-serif' font-weight='900' font-size='74' text-anchor='middle' fill='%2300b4f0'>SB</text></svg>">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+
+:root{
+  /* ── Deep dark pro palette ── */
+  --bg0:#06080d;
+  --bg1:#0d1017;
+  --bg2:#111520;
+  --bg3:#171c2a;
+  --border:rgba(255,255,255,0.07);
+  --border2:rgba(255,255,255,0.11);
+  /* Accent: electric blue */
+  --accent:#0f7fff;
+  --accent-dim:rgba(15,127,255,0.12);
+  --accent-border:rgba(15,127,255,0.35);
+  /* Text */
+  --text1:#dde2f0;
+  --text2:#5a6a80;
+  --text3:#2e3a4a;
+  /* Semantic */
+  --red:#e05060;
+  --green:#3fa85a;
+  /* Pill radius */
+  --r:999px;
+  /* Safe areas */
+  --safe-bottom:env(safe-area-inset-bottom, 0px);
+  --safe-top:env(safe-area-inset-top, 0px);
+  --safe-left:env(safe-area-inset-left, 0px);
+  --safe-right:env(safe-area-inset-right, 0px);
+}
+
+body{background:var(--bg0);color:var(--text1)}
+
+/* ── Global tooltip ── */
+#tooltip{
+  position:fixed;z-index:9999;pointer-events:none;
+  background:#0a0d14;border:1px solid var(--border2);
+  border-radius:var(--r);padding:4px 12px;
+  font-size:11px;color:var(--text1);white-space:nowrap;letter-spacing:.02em;
+  opacity:0;transition:opacity .15s;
+}
+#tooltip.show{opacity:1}
+
+/* ── App shell ── */
+#app{display:flex;height:100vh;height:100dvh;overflow:hidden}
+
+/* ── Left tool panel ── */
+#toolpanel{
+  width:56px;
+  background:var(--bg1);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;align-items:stretch;
+  padding:10px 6px;gap:2px;
+  overflow-y:auto;overflow-x:hidden;flex-shrink:0;
+  transition:width .2s ease;
+  position:relative;z-index:50;
+}
+#toolpanel:hover{
+  width:186px;
+  overflow-x:visible;
+  box-shadow:4px 0 24px rgba(0,0,0,0.4);
+}
+.tp-section{
+  width:100%;padding:4px 0;
+  display:flex;flex-direction:column;align-items:stretch;gap:2px;
+}
+.tp-label{
+  font-size:9px;font-weight:700;color:var(--text3);
+  letter-spacing:.12em;text-transform:uppercase;
+  padding:0 4px;margin-bottom:1px;
+  white-space:nowrap;overflow:hidden;
+  opacity:0;transition:opacity .15s ease .05s;
+}
+#toolpanel:hover .tp-label{opacity:1;}
+.tp-sep{
+  height:1px;background:var(--border);
+  margin:4px 0;flex-shrink:0;
+  transition:width .2s ease;
+}
+/* ── Tool button: icon left, label right ── */
+.tb-btn{
+  height:40px;
+  border-radius:10px;
+  border:1.5px solid transparent;
+  background:var(--bg2);
+  cursor:pointer;
+  display:flex;align-items:center;
+  gap:0;
+  padding:0;
+  font-size:18px;
+  position:relative;user-select:none;
+  color:var(--text2);flex-shrink:0;
+  overflow:hidden;
+  transition:background .12s,border-color .12s,color .12s,gap .2s;
+  width:100%;
+}
+#toolpanel:hover .tb-btn{ gap:8px; padding:0 10px; }
+.tb-btn:hover{background:var(--bg3);border-color:var(--border2);color:var(--text1)}
+.tb-btn.active{border-color:var(--accent-border);background:var(--accent-dim);color:var(--accent)}
+.tb-btn svg{pointer-events:none;flex-shrink:0;}
+/* Icon wrapper — keeps icon centred in collapsed state */
+.tb-icon{
+  width:44px;height:40px;
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+  transition:width .2s ease;
+}
+#toolpanel:hover .tb-icon{ width:28px; }
+/* Label shown on expand */
+.tb-label{
+  font-size:11px;font-weight:500;
+  color:inherit;
+  white-space:nowrap;overflow:hidden;
+  opacity:0;max-width:0;
+  transition:opacity .15s ease .05s, max-width .2s ease;
+  pointer-events:none;
+  letter-spacing:.01em;
+}
+#toolpanel:hover .tb-label{ opacity:1; max-width:120px; }
+
+/* ── Main area ── */
+#main{display:flex;flex-direction:column;flex:1;overflow:hidden}
+
+/* ── Top bar ── */
+#topbar{
+  display:flex;align-items:center;gap:6px;padding:6px 12px;
+  background:var(--bg1);border-bottom:1px solid var(--border);flex-shrink:0;flex-wrap:wrap;
+}
+#sname{
+  background:var(--bg2);color:var(--accent);
+  border:1px solid var(--border);border-radius:var(--r);
+  padding:5px 14px;font-size:13px;font-weight:600;
+  width:170px;height:32px;outline:none;transition:border-color .12s;
+}
+#sname:hover{border-color:var(--border2)}
+#sname:focus{border-color:var(--accent-border)}
+#map-sel{
+  background:var(--bg2);color:var(--text1);
+  border:1px solid var(--border);border-radius:var(--r);
+  padding:5px 14px;font-size:12px;font-weight:500;
+  cursor:pointer;height:32px;outline:none;transition:border-color .12s;
+}
+#map-sel:hover{border-color:var(--border2)}
+.tsep{width:1px;height:22px;background:var(--border);flex-shrink:0}
+.top-btn{
+  height:32px;padding:0 14px;border-radius:var(--r);
+  border:1px solid var(--border);
+  background:var(--bg2);color:var(--text2);font-size:11px;font-weight:500;
+  letter-spacing:.02em;cursor:pointer;display:flex;align-items:center;
+  white-space:nowrap;transition:background .12s,border-color .12s,color .12s;
+  user-select:none;
+}
+.top-btn:hover{background:var(--bg3);border-color:var(--border2);color:var(--text1)}
+.top-btn.active{border-color:var(--accent-border);background:var(--accent-dim);color:var(--accent)}
+/* Blue-accented save button */
+.top-btn.save{
+  border-color:var(--accent-border);background:var(--accent-dim);
+  color:var(--accent);font-weight:600;
+}
+.top-btn.save:hover{background:rgba(15,127,255,0.2);border-color:var(--accent)}
+#zoom-input{
+  width:58px;height:32px;background:var(--bg2);color:var(--text2);
+  border:1px solid var(--border);border-radius:var(--r);
+  font-size:12px;font-weight:500;text-align:center;outline:none;padding:0 6px;
+  -moz-appearance:textfield;transition:border-color .12s,color .12s;
+}
+#zoom-input::-webkit-outer-spin-button,
+#zoom-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+#zoom-input:hover{border-color:var(--border2);color:var(--text1)}
+#zoom-input:focus{border-color:var(--accent-border);color:var(--accent)}
+
+/* ── Board ── */
+#board{display:flex;flex:1;overflow:hidden;min-height:0}
+#cvwrap{flex:1;position:relative;overflow:hidden;touch-action:none}
+#cv{position:absolute;top:0;left:0;display:block;touch-action:none}
+
+/* ── Rich notes bar below canvas ── */
+#notes-bar{
+  background:var(--bg1);
+  border-top:1px solid var(--border);
+  display:flex;flex-direction:column;
+  flex-shrink:0;min-height:140px;max-height:220px;
+}
+#notes-toolbar{
+  display:flex;align-items:center;gap:3px;
+  padding:5px 10px;border-bottom:1px solid var(--border);
+  background:var(--bg0);flex-shrink:0;flex-wrap:nowrap;overflow-x:auto;
+  scrollbar-width:none;
+}
+#notes-toolbar::-webkit-scrollbar{display:none}
+/* Font-size select */
+#nt-fontsize{
+  height:24px;background:var(--bg2);color:var(--text1);
+  border:1px solid var(--border);border-radius:var(--r);
+  font-size:11px;padding:0 8px;outline:none;cursor:pointer;
+  -webkit-appearance:none;appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%235a6a80'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 7px center;
+  padding-right:20px;min-width:70px;flex-shrink:0;
+}
+/* Toolbar vertical divider */
+.nt-sep{width:1px;height:14px;background:var(--border);margin:0 3px;flex-shrink:0}
+/* Individual buttons */
+.nt-btn{
+  height:24px;min-width:24px;padding:0 6px;
+  border-radius:var(--r);border:1px solid transparent;
+  background:none;color:var(--text2);
+  font-size:12px;font-weight:600;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:3px;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  flex-shrink:0;transition:background .1s,color .1s,border-color .1s;
+  white-space:nowrap;
+}
+.nt-btn:hover{background:var(--bg3);color:var(--text1);border-color:var(--border)}
+.nt-btn.active{background:var(--accent-dim);color:var(--accent);border-color:var(--accent-border)}
+/* The editable area */
+#notes-editor{
+  flex:1;overflow-y:auto;
+  padding:10px 14px;outline:none;
+  font-size:14px;
+  line-height:1.65;color:var(--text1);
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  caret-color:var(--accent);
+  min-height:80px;
+}
+/* Children: kill background highlight, inherit color */
+#notes-editor *{
+  background-color:transparent !important;
+  color:inherit;
+}
+/* Lists: don't touch font-size — let each li carry its own span */
+#notes-editor ul,#notes-editor ol{ padding-left:22px; }
+#notes-editor li{ margin:2px 0; }
+/* Keep selected text readable */
+#notes-editor ::selection{background:rgba(15,127,255,.25);color:var(--text1);}
+#notes-editor::-moz-selection{background:rgba(15,127,255,.25);color:var(--text1);}
+#notes-editor:empty::before{
+  content:attr(data-placeholder);
+  color:var(--text3);font-style:italic;pointer-events:none;
+}
+
+/* ── Right sidebar ── */
+#sidebar{
+  width:185px;background:var(--bg1);border-left:1px solid var(--border);
+  padding:12px 10px;display:flex;flex-direction:column;gap:10px;
+  overflow-y:auto;flex-shrink:0;
+}
+.s-lbl{font-size:9px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.12em;padding-bottom:5px;border-bottom:1px solid var(--border);margin-bottom:2px;}
+.color-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.c-dot,.pc-global{
+  width:20px;height:20px;border-radius:50%;border:2px solid transparent;cursor:pointer;flex-shrink:0;
+  transition:transform .1s,border-color .1s;
+}
+.c-dot:hover,.pc-global:hover{transform:scale(1.18)}
+.c-dot.active,.pc-global.active{border-color:#fff}
+#sel-info{font-size:11px;color:var(--text3);min-height:32px}
+.si-row{display:flex;justify-content:space-between;margin:3px 0;font-size:11px;color:var(--text2)}
+.si-row span{color:var(--text1)}
+.del-btn{
+  width:100%;background:rgba(224,80,96,0.08);color:var(--red);
+  border:1px solid rgba(224,80,96,0.2);border-radius:var(--r);
+  padding:6px;font-size:11px;cursor:pointer;margin-top:4px;transition:background .1s;
+}
+.del-btn:hover{background:rgba(224,80,96,0.16)}
+#map-status{font-size:10px;color:var(--text3);text-align:center;margin-top:auto;}
+
+/* ── Colour popout grid ── */
+.clr-popout{
+  position:fixed;
+  background:var(--bg1);
+  border:1px solid var(--border2);
+  border-radius:12px;
+  padding:8px;
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:6px;
+  z-index:900;
+  pointer-events:auto;
+  opacity:0;transform:scale(0.88) translateX(-6px);
+  transition:opacity .12s ease,transform .12s ease;
+}
+.clr-popout.open{opacity:1;transform:scale(1) translateX(0);}
+.clr-popout::before{
+  content:'';position:absolute;
+  left:-6px;top:50%;transform:translateY(-50%);
+  border-top:5px solid transparent;
+  border-bottom:5px solid transparent;
+  border-right:6px solid var(--border2);
+}
+.clr-popout::after{
+  content:'';position:absolute;
+  left:-4px;top:50%;transform:translateY(-50%);
+  border-top:5px solid transparent;
+  border-bottom:5px solid transparent;
+  border-right:6px solid var(--bg1);
+}
+.clr-swatch{
+  width:26px;height:26px;border-radius:50%;
+  border:2px solid transparent;cursor:pointer;
+  transition:transform .1s,border-color .1s;
+}
+.clr-swatch:hover{transform:scale(1.15);}
+.clr-swatch.active{border-color:#fff;}
+
+/* ── Toast ── */
+/* ── Controls key ── */
+#controls-key{
+  position:relative;
+  display:inline-flex;align-items:center;
+}
+#controls-toggle{
+  background:none;border:none;
+  color:var(--text3);font-size:11px;font-weight:600;padding:3px 6px;
+  cursor:pointer;user-select:none;
+  display:flex;align-items:center;gap:4px;letter-spacing:.02em;
+  border-radius:var(--r);transition:color .1s,background .1s;
+}
+#controls-toggle:hover{color:var(--text1);background:var(--bg3);}
+#controls-panel{
+  display:none;
+  position:fixed;
+  background:var(--bg1);border:1px solid var(--border2);border-radius:12px;
+  padding:14px 16px;width:260px;
+  box-shadow:0 8px 32px rgba(0,0,0,.6);
+  pointer-events:none;
+  z-index:600;
+  /* JS will position this via data attrs; fallback: */
+  top:80px;right:200px;
+}
+#controls-key:hover #controls-panel{display:block;}
+.ck-section{margin-bottom:10px;}
+.ck-section:last-child{margin-bottom:0;}
+.ck-heading{font-size:9px;font-weight:700;color:var(--text3);text-transform:uppercase;
+  letter-spacing:.1em;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--border);}
+.ck-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  padding:2px 0;font-size:11px;color:var(--text2);}
+.ck-label{flex:1;line-height:1.4;}
+.ck-keys{display:flex;align-items:center;gap:3px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;}
+.ck-key{
+  background:var(--bg3);border:1px solid var(--border2);border-radius:4px;
+  padding:1px 5px;font-size:10px;font-weight:600;color:var(--text1);
+  white-space:nowrap;line-height:1.5;
+}
+.ck-dim{font-size:10px;color:var(--text3);}
+
+/* Hide on mobile */
+@media(max-width:768px){#controls-key{display:none;}}
+
+#toast{
+  position:fixed;bottom:calc(28px + var(--safe-bottom));left:50%;
+  transform:translateX(-50%) translateY(64px);
+  background:var(--bg2);border:1px solid var(--border2);border-radius:var(--r);
+  padding:8px 20px;font-size:12px;font-weight:500;color:var(--text1);letter-spacing:.02em;
+  transition:transform .25s ease,opacity .25s ease;opacity:0;z-index:1000;white-space:nowrap;
+}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+#toast.success{border-color:rgba(63,168,90,0.4);color:var(--green)}
+#toast.error{border-color:rgba(224,80,96,0.4);color:var(--red)}
+
+/* ── Library modal ── */
+#modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:500;align-items:center;justify-content:center}
+#modal-bg.open{display:flex}
+#modal{background:var(--bg1);border:1px solid var(--border);border-radius:16px;width:500px;max-width:96vw;max-height:82vh;display:flex;flex-direction:column;overflow:hidden;}
+#modal-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);}
+#modal-header h2{font-size:14px;font-weight:600;color:var(--text1);letter-spacing:.02em}
+#modal-close{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);color:var(--text2);cursor:pointer;font-size:16px;line-height:1;width:28px;height:28px;display:flex;align-items:center;justify-content:center;}
+#modal-close:hover{color:var(--text1);border-color:var(--border2)}
+#modal-body{padding:14px 20px;overflow-y:auto;flex:1}
+#strat-list{display:flex;flex-direction:column;gap:6px}
+.strat-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;transition:background .1s,border-color .1s;}
+.strat-card:hover{background:var(--bg3);border-color:var(--border2)}
+.strat-card-info{flex:1}
+.strat-card-name{font-size:13px;font-weight:600;color:var(--text1)}
+.strat-card-meta{font-size:10px;color:var(--text3);margin-top:2px}
+.strat-card-del{background:none;border:none;color:var(--text3);cursor:pointer;font-size:16px;padding:4px;transition:color .1s}
+.strat-card-del:hover{color:var(--red)}
+#no-strats{color:var(--text3);font-size:12px;text-align:center;padding:28px 0}
+#modal-actions{display:flex;gap:8px;padding:12px 20px;border-top:1px solid var(--border);flex-shrink:0;background:var(--bg1)}
+.modal-action-btn{flex:1;height:32px;border-radius:var(--r);border:1px solid var(--border);background:var(--bg2);color:var(--text2);font-size:11px;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:background .1s,color .1s,border-color .1s}
+.modal-action-btn:hover{background:var(--bg3);color:var(--text1);border-color:var(--border2)}
+.modal-action-btn.primary{border-color:var(--accent-border);color:var(--accent);background:var(--accent-dim)}
+.modal-action-btn.primary:hover{background:rgba(15,127,255,0.2)}
+.conflict-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.conflict-name{font-size:13px;font-weight:600;color:var(--text1);margin-bottom:6px}
+.conflict-btns{display:flex;gap:6px}
+.conflict-btn{flex:1;padding:5px;border-radius:var(--r);border:1px solid var(--border);background:var(--bg3);color:var(--text2);font-size:11px;cursor:pointer;transition:background .1s,color .1s}
+.conflict-btn:hover{color:var(--text1)}
+.conflict-btn.keep{border-color:rgba(63,168,90,0.3);color:var(--green)}
+.conflict-btn.replace{border-color:rgba(224,80,96,0.3);color:var(--red)}
+.conflict-btn.keep:hover{background:rgba(63,168,90,0.1)}
+.conflict-btn.replace:hover{background:rgba(224,80,96,0.1)}
+#import-file{display:none}
+
+/* ══════════════════════════════════════════
+   MOBILE  (≤ 768px)
+══════════════════════════════════════════ */
+@media (max-width: 768px){
+  /* Hide desktop elements */
+  #toolpanel { display:none !important; }
+  #sidebar   { display:none !important; }
+  #topbar    { display:none !important; }
+  #notes-bar { display:none !important; }
+  #notes-toolbar { display:none !important; }
+
+  /* Shell stacks vertically */
+  #app  { flex-direction:column; height:100vh; height:100dvh; }
+  #main { flex:1; overflow:hidden; display:flex; flex-direction:column; min-height:0; }
+  #board { flex:1; overflow:hidden; min-height:0; display:flex; flex-direction:column; }
+  #cvwrap { flex:1; position:relative; overflow:hidden; min-height:0; }
+  #cv { position:absolute; top:0; left:0; display:block; }
+
+  /* ── Mobile top strip ── */
+  #mob-top{
+    display:flex; align-items:center; gap:6px;
+    padding:8px 10px;
+    padding-left:calc(10px + var(--safe-left));
+    padding-right:calc(10px + var(--safe-right));
+    padding-top:calc(8px + var(--safe-top));
+    background:var(--bg1); border-bottom:1px solid var(--border); flex-shrink:0;
+  }
+  #mob-sname{
+    flex:1; min-width:0;
+    background:var(--bg2); color:var(--accent);
+    border:1px solid var(--border); border-radius:var(--r);
+    padding:6px 14px; font-size:14px; font-weight:600;
+    height:36px; outline:none; -webkit-appearance:none;
+  }
+  #mob-sname:focus { border-color:var(--accent-border); }
+  #mob-map{
+    background:var(--bg2); color:var(--text1);
+    border:1px solid var(--border); border-radius:var(--r);
+    padding:6px 10px; font-size:12px; cursor:pointer; height:36px; outline:none;
+    -webkit-appearance:none; appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%235a6a80'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 10px center;
+    padding-right:26px;
+  }
+
+  /* ── Mobile bottom toolbar ── */
+  #mob-bar{
+    display:flex; align-items:center;
+    padding:6px 8px;
+    padding-left:calc(8px + var(--safe-left));
+    padding-right:calc(8px + var(--safe-right));
+    padding-bottom:calc(6px + var(--safe-bottom));
+    background:var(--bg1); border-top:1px solid var(--border); flex-shrink:0;
+    gap:4px; overflow-x:auto; overflow-y:hidden;
+    -webkit-overflow-scrolling:touch; scrollbar-width:none;
+  }
+  #mob-bar::-webkit-scrollbar{ display:none; }
+
+  /* Subtle scroll hint fade on right */
+  #mob-bar::after{
+    content:''; flex-shrink:0; width:1px; /* spacer at end */
+  }
+
+  .mb{
+    width:44px; height:44px; border-radius:var(--r);
+    border:1px solid var(--border); background:var(--bg2);
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+    font-size:19px; user-select:none; color:var(--text2);
+    transition:background .1s, border-color .1s, transform .08s;
+    flex-shrink:0; -webkit-tap-highlight-color:transparent;
+  }
+  .mb:active { transform:scale(0.92); background:var(--bg3); }
+  .mb.active { border-color:var(--accent-border); background:var(--accent-dim); color:var(--accent); }
+  .mb svg { pointer-events:none; }
+
+  /* Toolbar divider */
+  .mob-sep {
+    width:1px; height:32px; background:var(--border);
+    flex-shrink:0; margin:0 2px;
+  }
+
+  /* ── Bottom sheet base ── */
+  .mob-sheet-overlay{
+    display:none; position:fixed; inset:0;
+    background:rgba(0,0,0,.72); z-index:400;
+    align-items:flex-end; -webkit-tap-highlight-color:transparent;
+  }
+  .mob-sheet-overlay.open{ display:flex; }
+  .mob-sheet{
+    background:var(--bg1); border-radius:16px 16px 0 0;
+    padding:16px 16px calc(16px + var(--safe-bottom));
+    padding-left:calc(16px + var(--safe-left));
+    padding-right:calc(16px + var(--safe-right));
+    width:100%; max-height:72vh;
+    display:flex; flex-direction:column; gap:12px;
+    box-shadow:0 -4px 32px rgba(0,0,0,.5);
+  }
+  /* Drag handle */
+  .mob-sheet::before{
+    content:''; display:block; width:36px; height:4px;
+    background:var(--border2); border-radius:2px;
+    margin:0 auto -4px; flex-shrink:0;
+  }
+  .mob-sheet h3{ font-size:14px; font-weight:600; color:var(--text1); }
+  .mob-sheet-row{ display:flex; justify-content:space-between; align-items:center; }
+  .mob-close-btn{
+    background:none; border:none; color:var(--text3);
+    font-size:24px; cursor:pointer; line-height:1; padding:2px 6px;
+    -webkit-tap-highlight-color:transparent;
+  }
+
+  /* ── Notes sheet ── */
+  #mob-notes-overlay { }
+  #mob-notes-sheet { }
+  #mob-notes-ta{
+    width:100%; background:var(--bg2); color:var(--text1);
+    border:1px solid var(--border2); border-radius:10px;
+    padding:10px 12px; font-size:15px; resize:none; font-family:inherit;
+    min-height:130px; outline:none; line-height:1.55; flex:1;
+    -webkit-appearance:none;
+  }
+  #mob-notes-ta:focus { border-color:var(--border2); }
+  .mob-done-btn{
+    background:var(--accent-dim); border:1px solid var(--accent-border);
+    color:var(--accent); border-radius:var(--r); padding:12px;
+    font-size:14px; font-weight:600; cursor:pointer; text-align:center;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .mob-done-btn:active { background:rgba(15,127,255,0.2); }
+
+  /* ── Color sheet ── */
+  #mob-color-sheet { }
+  .mob-color-section-label{
+    font-size:10px; font-weight:700; color:var(--text3);
+    text-transform:uppercase; letter-spacing:.1em; margin-bottom:6px;
+  }
+  .mob-color-row{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .mob-dot{
+    width:34px; height:34px; border-radius:50%;
+    border:3px solid transparent; cursor:pointer; flex-shrink:0;
+    transition:transform .1s, border-color .1s;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .mob-dot:active { transform:scale(0.9); }
+  .mob-dot.active{ border-color:#fff; transform:scale(1.12); }
+
+  /* ── Actions sheet ── */
+  #mob-actions-sheet { }
+  .mob-action-grid{
+    display:grid; grid-template-columns:1fr 1fr; gap:8px;
+  }
+  .mob-action-btn{
+    background:var(--bg2); border:1px solid var(--border);
+    color:var(--text2); border-radius:14px;
+    padding:14px 10px; font-size:13px; font-weight:500;
+    cursor:pointer; text-align:center; display:flex;
+    flex-direction:column; align-items:center; gap:4px;
+    -webkit-tap-highlight-color:transparent;
+    transition:background .1s, color .1s, border-color .1s;
+  }
+  .mob-action-btn:active { background:var(--bg3); color:var(--text1); border-color:var(--border2); }
+  .mob-action-btn .mob-action-icon { font-size:22px; }
+  .mob-action-btn.danger { border-color:rgba(224,80,96,0.25); color:var(--red); }
+  .mob-action-btn.success { border-color:var(--accent-border); color:var(--accent); background:var(--accent-dim); }
+
+  /* ── Selected element sheet ── */
+  #mob-sel-sheet { }
+  #mob-sel-info { font-size:13px; color:var(--text2); min-height:20px; }
+  .mob-del-btn{
+    background:rgba(224,80,96,0.08); color:var(--red);
+    border:1px solid rgba(224,80,96,0.2);
+    border-radius:var(--r); padding:13px; font-size:14px; font-weight:600;
+    cursor:pointer; text-align:center; width:100%;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .mob-del-btn:active { background:rgba(224,80,96,0.16); }
+  .mob-color-swatches{ display:flex; gap:10px; flex-wrap:wrap; margin-top:4px; }
+  .mob-swatch{
+    width:30px; height:30px; border-radius:50%;
+    border:3px solid transparent; cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+    transition:transform .1s, border-color .1s;
+  }
+  .mob-swatch.active{ border-color:#fff; transform:scale(1.15); }
+  .mob-swatch:active{ transform:scale(0.9); }
+
+  /* Modal adjusts for mobile */
+  #modal {
+    border-radius:16px 16px 0 0;
+    max-width:100vw; width:100%;
+    max-height:90vh;
+    align-self:flex-end;
+    margin-top:auto;
+  }
+  #modal-bg { align-items:flex-end; }
+  #modal-actions { padding-bottom:calc(10px + var(--safe-bottom)); }
+}
+
+/* Hide mobile elements on desktop */
+@media (min-width:769px){
+  #mob-top, #mob-bar,
+  #mob-notes-overlay, #mob-color-overlay,
+  #mob-actions-overlay, #mob-sel-overlay { display:none !important; }
+}
+
+:root{--bg0:#101218;--bg1:#161a23;--bg2:#1e2430;--bg3:#293344;--border:#2a3342;--border2:#405169;--accent:#91c4fc;--accent-dim:#243b57;--accent-border:#527fae;--text1:#e8eff9;--text2:#a8b8cc;--text3:#8392a9;--r:7px}
+#cvwrap{background-color:#11151d;background-image:radial-gradient(#2b3443 1px,transparent 1px);background-size:22px 22px}
+#topbar{padding:12px;gap:8px;min-height:58px} #topbar .tsep{height:26px}
+.top-btn,#sname,#map-sel,#zoom-input{height:36px;font-size:13px;border-radius:7px}
+.top-btn{padding:0 11px;color:#c3d0e2}.top-btn.save{color:#a7cff9}.top-btn.team-save{background:#91c4fc;border-color:#91c4fc;color:#0c2846;font-weight:750}
+#sname{width:190px;font-size:14px;color:var(--text1);font-weight:750}
+#sidebar{width:205px;padding:15px 12px} .s-lbl,.tp-label{font-size:11px;letter-spacing:.9px;color:#91a0b4}
+#sel-info,.si-row{font-size:13px}.si-row span{font-weight:600}
+#notes-bar{min-height:126px;max-height:220px}#notes-toolbar{background:#191f2b;padding:8px 12px}
+#notes-editor{padding:11px 16px;line-height:1.5}
+.board-brand{display:flex;align-items:center;gap:7px;white-space:nowrap;color:#d9eaff;text-decoration:none;font-size:13px;font-weight:800;border:1px solid #394a60;padding:8px 10px;border-radius:7px;background:#202a39}
+.board-brand span{color:#91c4fc;font-size:18px;line-height:12px}.board-brand:hover{background:#2b3b50}
+#team-context{display:none;padding:5px 9px;font-size:12px;color:#add2ff;border:1px solid #3d5b7a;border-radius:5px;background:#1f3148}
+#toolpanel .tb-btn{border-radius:7px;background:#1a202b}#toolpanel .tb-btn:hover{background:#293344}#toolpanel .tb-btn.active{background:#233a57;border-color:#6999cb;color:#cce6ff}
+@media(min-width:1150px){#toolpanel,#toolpanel:hover{width:210px;padding:13px 10px;box-shadow:none;transition:none}#toolpanel .tp-label{opacity:1}#toolpanel .tb-btn,#toolpanel:hover .tb-btn{gap:9px;padding:0 8px;height:39px}#toolpanel .tb-icon,#toolpanel:hover .tb-icon{width:29px;height:39px}#toolpanel .tb-label,#toolpanel:hover .tb-label{opacity:1;max-width:152px;font-size:12px;white-space:nowrap}#toolpanel .tp-sep{margin:8px 0}}
+@media(min-width:769px) and (max-width:1149px){#sidebar{width:172px}#sname{width:145px}#topbar{padding:8px 10px;gap:5px}.top-btn{padding:0 8px;font-size:12px}}
+@media(max-width:768px){#mob-top .board-brand{font-size:0;padding:9px 7px}#mob-top .board-brand span{font-size:20px}#mob-sname{font-size:14px}#mob-map{font-size:13px}.mob-action-btn.team-save{background:#234465;border-color:#6389b5;color:#bde0ff}}
+
+</style>
+<link rel="stylesheet" href="/gothic.css">
+</head>
+<body class="tactical">
+<div id="tooltip"></div>
+<div id="app">
+
+  <!-- ── Left tool panel (desktop) ── -->
+  <div id="toolpanel">
+    <div class="tp-section">
+      <div class="tp-label">Tools</div>
+      <div class="tb-btn active" data-tool="draw" data-tip="Draw Freehand Path"><span class="tb-icon">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 20 C6 16 8 10 12 8 C16 6 18 10 20 8"/>
+          <line x1="3" y1="20" x2="6" y2="20" stroke-width="1.2"/>
+        </svg>
+      </span><span class="tb-label">Draw Freehand Path</span></div>
+      <div class="tb-btn" data-tool="arrow" data-tip="Draw Directional Arrow"><span class="tb-icon">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 18 C7 14 10 10 16 8"/><polyline points="11,7 17,7 17,13"/>
+        </svg>
+      </span><span class="tb-label">Draw Directional Arrow</span></div>
+
+      <div class="tb-btn" data-tool="text" style="font-size:14px;font-weight:700;color:var(--text2)" data-tip="Add a Text Label"><span class="tb-icon">T</span><span class="tb-label">Add a Text Label</span></div>
+      <div class="tb-btn" data-tool="waypoint" id="btn-waypoint" style="font-size:14px;font-weight:700;color:#e8c840" data-tip="Place Numbered Waypoint"><span class="tb-icon">①</span><span class="tb-label">Numbered waypoint</span></div>
+      <div class="tb-btn" data-tool="measure" data-tip="Timing Tool"><span class="tb-icon">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="9" x2="3" y2="15"/>
+          <line x1="21" y1="9" x2="21" y2="15"/>
+          <line x1="12" y1="10" x2="12" y2="14"/>
+          <text x="12" y="8" font-size="5" fill="rgba(255,255,255,0.85)" stroke="none" text-anchor="middle" font-family="sans-serif">3.2s</text>
+        </svg>
+      </span><span class="tb-label">Timing Tool</span></div>
+
+    </div>
+    <div class="tp-sep"></div>
+    <div class="tp-section">
+      <div class="tp-label">Players</div>
+      <div class="tb-btn" data-tool="teammate" id="btn-teammate" data-tip="Click to place • hold and drag to aim"><span class="tb-icon">
+        <svg id="teammate-icon" viewBox="0 0 24 24" width="26" height="26">
+          <circle cx="12" cy="12" r="9" id="teammate-fill" fill="#0e2f50" stroke="#4a9ed8" stroke-width="2"/>
+          <circle cx="12" cy="10" r="3.5" fill="#4a9ed8" opacity="0.9"/>
+          <path d="M5.5 19.5 C5.5 15.5 8.5 13 12 13 C15.5 13 18.5 15.5 18.5 19.5" fill="#4a9ed8" opacity="0.9"/>
+        </svg>
+      </span><span class="tb-label">Add Teammate</span></div>
+      <div class="tb-btn" data-tool="enemy" data-tip="Add Enemy"><span class="tb-icon">
+        <svg viewBox="0 0 24 24" width="26" height="26">
+          <circle cx="12" cy="12" r="9" fill="#1e1e1e" stroke="#666" stroke-width="2"/>
+          <circle cx="12" cy="10" r="3.5" fill="#666" opacity="0.9"/>
+          <path d="M5.5 19.5 C5.5 15.5 8.5 13 12 13 C15.5 13 18.5 15.5 18.5 19.5" fill="#666" opacity="0.9"/>
+        </svg>
+      </span><span class="tb-label">Add Enemy</span></div>
+
+    </div>
+    <div class="tp-sep"></div>
+    <div class="tp-section">
+      <div class="tp-label">Utility</div>
+      <div class="tb-btn" data-tool="smokezone" data-tip="Smoke Grenade"><span class="tb-icon">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="11" width="6" height="8" rx="1.2"/><rect x="10.2" y="8.5" width="3.6" height="3" rx="0.8"/>
+          <circle cx="8.5" cy="10" r="1.2"/>
+          <ellipse cx="12" cy="5.5" rx="2.2" ry="1.8"/><ellipse cx="15.2" cy="6.5" rx="1.5" ry="1.3"/><ellipse cx="9" cy="6.5" rx="1.5" ry="1.3"/>
+        </svg>
+      </span><span class="tb-label">Smoke Grenade</span></div>
+      <div class="tb-btn" data-tool="molotovzone" data-tip="Molotov / Incendiary"><span class="tb-icon">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 21 C8 21 6 18.5 6 16 C6 13 8 11.5 9 9.5 C9.5 11.5 10 12 11 12 C10 10 10.5 7 12 4 C12 7 13.5 8.5 14.5 10 C16 8.5 16 6.5 15.5 5 C17.5 7 18 10 18 12.5 C18 16 16.5 19 14 20.5 C14.5 19 14 17.5 13 17 C13.5 18.5 13 20 12 21Z"/>
+        </svg>
+      </span><span class="tb-label">Molotov / Incendiary</span></div>
+      <div class="tb-btn" data-tool="flash" data-tip="Flashbang"><span class="tb-icon"><span aria-hidden="true" class="utility-symbol flash"></span>
+      </span><span class="tb-label">Flashbang</span></div>
+      <div class="tb-btn" data-tool="nade" data-tip="HE Grenade"><span class="tb-icon"><span aria-hidden="true" class="utility-symbol nade"></span>
+      </span><span class="tb-label">HE Grenade</span></div>
+      <div class="tb-btn" data-tool="bomb" data-tip="Bomb / C4"><span class="tb-icon"><span aria-hidden="true" class="utility-symbol bomb"></span>
+      </span><span class="tb-label">Bomb / C4</span></div>
+      <div class="tb-btn" data-tool="sniper" data-tip="AWP Position"><span class="tb-icon">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.5" stroke-linecap="round">
+          <circle cx="12" cy="12" r="7"/>
+          <line x1="12" y1="3" x2="12" y2="8"/><line x1="12" y1="16" x2="12" y2="21"/>
+          <line x1="3" y1="12" x2="8" y2="12"/><line x1="16" y1="12" x2="21" y2="12"/>
+          <circle cx="12" cy="12" r="1.5" fill="rgba(255,255,255,0.85)" stroke="none"/>
+        </svg>
+      </span><span class="tb-label">AWP Position</span></div>
+    </div>
+  </div>
+
+  <!-- ── Main column ── -->
+  <div id="main">
+    <!-- Desktop top bar -->
+    <div id="topbar">
+      <a href="/workspace.html" class="board-brand" title="Return to team workspace"><span>▰</span> Team HQ</a><span id="team-context"></span>
+      <input id="sname" placeholder="Strategy name..." value="New Strategy" data-tip="Name Your Strategy"/>
+      <div class="tsep"></div>
+      <select id="map-sel" data-tip="Switch Map">
+        <option value="de_mirage">Mirage</option>
+        <option value="de_inferno">Inferno</option>
+        <option value="de_dust2">Dust 2</option>
+        <option value="de_nuke">Nuke</option>
+        <option value="de_overpass">Overpass</option>
+        <option value="de_anubis">Anubis</option>
+        <option value="de_ancient">Ancient</option>
+        <option value="de_vertigo">Vertigo</option>
+        <option value="de_train">Train</option>
+        <option value="de_cache">Cache</option>
+      </select>
+      <div class="tsep"></div>
+      <input id="zoom-input" type="number" value="100" min="30" max="800" step="5" data-tip="Zoom %"/>
+      <button class="top-btn" id="zoom-reset-btn" data-tip="Reset Zoom to Fit Map">Fit</button>
+      <div class="tsep"></div>
+      <button class="top-btn" id="undo-btn" data-tip="Undo (Ctrl+Z)">Undo</button>
+      <button class="top-btn" id="clear-btn" data-tip="Clear Board">Clear</button>
+      <div class="tsep"></div>
+      <button class="top-btn" id="share-btn" data-tip="Copy Shareable Link">Share</button>
+      <button class="top-btn" id="export-btn" data-tip="Export as PNG">Export</button>
+      <div class="tsep"></div>
+      <button class="top-btn save" id="save-btn" data-tip="Save to local Library">Save local</button>
+      <button class="top-btn team-save" id="save-team-btn" data-tip="Save this diagram to the shared playbook">Add to playbook</button>
+      <button class="top-btn" id="new-btn" data-tip="New Board">New</button>
+      <button class="top-btn" id="library-btn" data-tip="Browse Saved Strats">Library</button>
+      <div class="tsep"></div>
+      <button class="top-btn active" id="spawns-btn" data-tip="Toggle Spawn Points">Spawns</button>
+    </div>
+
+    <!-- Mobile top strip -->
+    <div id="mob-top">
+      <a href="/workspace.html" class="board-brand" title="Return to team workspace" aria-label="Return to team workspace"><span>▰</span> Team HQ</a>
+      <input id="mob-sname" placeholder="Strategy name..." value="New Strategy" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false"/>
+      <select id="mob-map">
+        <option value="de_mirage">Mirage</option>
+        <option value="de_inferno">Inferno</option>
+        <option value="de_dust2">Dust 2</option>
+        <option value="de_nuke">Nuke</option>
+        <option value="de_overpass">Overpass</option>
+        <option value="de_anubis">Anubis</option>
+        <option value="de_ancient">Ancient</option>
+        <option value="de_vertigo">Vertigo</option>
+        <option value="de_train">Train</option>
+        <option value="de_cache">Cache</option>
+      </select>
+    </div>
+
+    <!-- Canvas + right sidebar -->
+    <div id="board">
+      <div id="cvwrap"><canvas id="cv"></canvas></div>
+      <div id="sidebar">
+        <div id="controls-key">
+          <button id="controls-toggle">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            Controls
+          </button>
+          <div id="controls-panel">
+            <div class="ck-section">
+              <div class="ck-heading">Mouse</div>
+              <div class="ck-row"><span class="ck-label">Draw / place</span><span class="ck-keys"><span class="ck-key">L click</span></span></div>
+              <div class="ck-row"><span class="ck-label">Delete element</span><span class="ck-keys"><span class="ck-key">R click</span></span></div>
+              <div class="ck-row"><span class="ck-label">Select &amp; drag</span><span class="ck-keys"><span class="ck-key">M click</span></span></div>
+            </div>
+            <div class="ck-section">
+              <div class="ck-heading">Keyboard</div>
+              <div class="ck-row"><span class="ck-label">Undo</span><span class="ck-keys"><span class="ck-key">Ctrl</span><span class="ck-dim">+</span><span class="ck-key">Z</span></span></div>
+              <div class="ck-row"><span class="ck-label">Delete selected</span><span class="ck-keys"><span class="ck-key">Del</span></span></div>
+              <div class="ck-row"><span class="ck-label">Pan map</span><span class="ck-keys"><span class="ck-key">Space</span><span class="ck-dim">+ drag</span></span></div>
+              <div class="ck-row"><span class="ck-label">Zoom</span><span class="ck-keys"><span class="ck-key">Scroll</span></span></div>
+              <div class="ck-row"><span class="ck-label">Pan (trackpad)</span><span class="ck-keys"><span class="ck-key">2-finger</span></span></div>
+              <div class="ck-row"><span class="ck-label">Reset zoom</span><span class="ck-keys"><span class="ck-key">0</span></span></div>
+            </div>
+            <div class="ck-section">
+              <div class="ck-heading">Players</div>
+              <div class="ck-row"><span class="ck-label">Place &amp; aim</span><span class="ck-keys"><span class="ck-dim">Hold left click + drag</span></span></div>
+              <div class="ck-row"><span class="ck-label">Facing direction</span><span class="ck-keys"><span class="ck-dim">Select → drag gold handle</span></span></div>
+              <div class="ck-row"><span class="ck-label">Add name</span><span class="ck-keys"><span class="ck-dim">Select → sidebar below</span></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="s-lbl">Selected</div>
+        <div id="sel-info"><span style="color:var(--text3)">Click an element to select</span></div>
+        <div id="map-status"></div>
+      </div>
+    </div>
+
+    <!-- Rich notes bar below canvas -->
+    <div id="notes-bar">
+      <div id="notes-toolbar">
+        <!-- Font size -->
+        <select id="nt-fontsize" title="Font size">
+          <option value="10px">10px</option>
+          <option value="12px">12px</option>
+          <option value="14px" selected>14px</option>
+          <option value="16px">16px</option>
+          <option value="20px">20px</option>
+          <option value="24px">24px</option>
+          <option value="32px">32px</option>
+        </select>
+        <div class="nt-sep"></div>
+        <!-- Bold -->
+        <button class="nt-btn" id="nt-bold" title="Bold (Ctrl+B)" onclick="doc('bold')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M15.6 10.79c.97-.67 1.65-1.77 1.65-2.79 0-2.26-1.75-4-4-4H7v14h7.04c2.09 0 3.71-1.7 3.71-3.79 0-1.52-.86-2.82-2.15-3.42zM10 6.5h3c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5h-3v-3zm3.5 9H10v-3h3.5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5z"/></svg>
+        </button>
+        <!-- Italic -->
+        <button class="nt-btn" id="nt-italic" title="Italic (Ctrl+I)" onclick="doc('italic')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4v3h2.21l-3.42 8H6v3h8v-3h-2.21l3.42-8H18V4z"/></svg>
+        </button>
+        <!-- Underline -->
+        <button class="nt-btn" id="nt-underline" title="Underline (Ctrl+U)" onclick="doc('underline')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17c3.31 0 6-2.69 6-6V3h-2.5v8c0 1.93-1.57 3.5-3.5 3.5S8.5 12.93 8.5 11V3H6v8c0 3.31 2.69 6 6 6zm-7 2v2h14v-2H5z"/></svg>
+        </button>
+        <div class="nt-sep"></div>
+        <!-- Bullet list -->
+        <button class="nt-btn" id="nt-ul" title="Bullet list" onclick="docList('insertUnorderedList')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M4 10.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm0-6c-.83 0-1.5.67-1.5 1.5S3.17 7.5 4 7.5 5.5 6.83 5.5 6 4.83 4.5 4 4.5zm0 12c-.83 0-1.5.68-1.5 1.5s.68 1.5 1.5 1.5 1.5-.68 1.5-1.5-.67-1.5-1.5-1.5zM7 19h14v-2H7v2zm0-6h14v-2H7v2zm0-8v2h14V5H7z"/></svg>
+        </button>
+        <!-- Numbered list -->
+        <button class="nt-btn" id="nt-ol" title="Numbered list" onclick="docList('insertOrderedList')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M2 17h2v.5H3v1h1v.5H2v1h3v-4H2v1zm1-9h1V4H2v1h1v3zm-1 3h1.8L2 13.1v.9h3v-1H3.2L5 10.9V10H2v1zm5-6v2h14V5H7zm0 14h14v-2H7v2zm0-6h14v-2H7v2z"/></svg>
+        </button>
+        <div class="nt-sep"></div>
+        <!-- Clear formatting -->
+        <button class="nt-btn" id="nt-clear" title="Clear formatting" onclick="doc('removeFormat')" style="font-size:11px;font-weight:700;letter-spacing:-.5px">T<sub style="font-size:8px">x</sub></button>
+      </div>
+      <div id="notes-editor" contenteditable="true" spellcheck="false" data-placeholder="Add strategy notes — smokes, flashes, player roles..."></div>
+    </div>
+
+    <!-- Mobile bottom toolbar (inside #main so it stays above safe area) -->
+    <div id="mob-bar">
+      <!-- Draw tools -->
+      <div class="mb active" data-mob-tool="draw" title="Draw Path">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+          <path d="M4 20 C6 16 8 10 12 8 C16 6 18 10 20 8"/>
+          <line x1="3" y1="20" x2="6" y2="20" stroke-width="1.2"/>
+        </svg>
+      </div>
+      <div class="mb" data-mob-tool="arrow" title="Arrow">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 18 C7 14 10 10 16 8"/><polyline points="11,7 17,7 17,13"/>
+        </svg>
+      </div>
+      <div class="mb" data-mob-tool="measure" title="Timing Tool">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="9" x2="3" y2="15"/>
+          <line x1="21" y1="9" x2="21" y2="15"/>
+          <line x1="12" y1="10" x2="12" y2="14"/>
+        </svg>
+      </div>
+      <div class="mob-sep"></div>
+      <!-- Players -->
+      <div class="mb" data-mob-tool="teammate" title="Teammate">
+        <svg viewBox="0 0 24 24" width="22" height="22">
+          <circle cx="12" cy="12" r="9" fill="#0e2f50" stroke="#4a9ed8" stroke-width="2"/>
+          <circle cx="12" cy="10" r="3.5" fill="#4a9ed8"/>
+          <path d="M5.5 19.5 C5.5 15.5 8.5 13 12 13 C15.5 13 18.5 15.5 18.5 19.5" fill="#4a9ed8"/>
+        </svg>
+      </div>
+      <div class="mb" data-mob-tool="enemy" title="Enemy">
+        <svg viewBox="0 0 24 24" width="22" height="22">
+          <circle cx="12" cy="12" r="9" fill="#1e1e1e" stroke="#666" stroke-width="2"/>
+          <circle cx="12" cy="10" r="3.5" fill="#666"/>
+          <path d="M5.5 19.5 C5.5 15.5 8.5 13 12 13 C15.5 13 18.5 15.5 18.5 19.5" fill="#666"/>
+        </svg>
+      </div>
+      <div class="mob-sep"></div>
+      <!-- Utility -->
+      <div class="mb" data-mob-tool="smokezone" title="Smoke">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <rect x="9" y="11" width="6" height="8" rx="1.2"/><ellipse cx="12" cy="5.5" rx="2.2" ry="1.8"/>
+          <ellipse cx="15.2" cy="6.5" rx="1.5" ry="1.3"/><ellipse cx="9" cy="6.5" rx="1.5" ry="1.3"/>
+        </svg>
+      </div>
+      <div class="mb" data-mob-tool="molotovzone" title="Molotov">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <path d="M12 21 C8 21 6 18.5 6 16 C6 13 8 11.5 9 9.5 C9.5 11.5 10 12 11 12 C10 10 10.5 7 12 4 C12 7 13.5 8.5 14.5 10 C16 8.5 16 6.5 15.5 5 C17.5 7 18 10 18 12.5 C18 16 16.5 19 14 20.5 C14.5 19 14 17.5 13 17 C13.5 18.5 13 20 12 21Z"/>
+        </svg>
+      </div>
+      <div class="mb" data-mob-tool="flash" title="Flash"><span aria-hidden="true" class="utility-symbol flash"></span>
+      <div class="mb" data-mob-tool="nade" title="HE"><span aria-hidden="true" class="utility-symbol nade"></span>
+      <div class="mb" data-mob-tool="bomb" title="Bomb"><span aria-hidden="true" class="utility-symbol bomb"></span>
+      <div class="mb" data-mob-tool="sniper" title="AWP">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <circle cx="12" cy="12" r="7"/>
+          <line x1="12" y1="3" x2="12" y2="8"/><line x1="12" y1="16" x2="12" y2="21"/>
+          <line x1="3" y1="12" x2="8" y2="12"/><line x1="16" y1="12" x2="21" y2="12"/>
+          <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <div class="mb" data-mob-tool="waypoint" style="font-size:16px;font-weight:700;color:var(--accent)" title="Waypoint">①</div>
+      <div class="mb" data-mob-tool="text" style="font-size:17px;font-weight:700" title="Text">T</div>
+      <div class="mob-sep"></div>
+      <!-- Meta actions -->
+      <div class="mb" id="mob-color-btn" title="Colors">🎨</div>
+      <div class="mb" id="mob-sel-btn" title="Selected" style="font-size:16px">✏️</div>
+      <div class="mob-sep"></div>
+      <div class="mb" id="mob-undo-btn" title="Undo" style="font-size:17px">↩</div>
+      <div class="mb" id="mob-actions-btn" title="More">⋯</div>
+    </div>
+  </div>
+</div><!-- #app -->
+
+<div id="toast"></div>
+<input type="file" id="import-file" accept=".json">
+
+<!-- Library modal -->
+<!-- Confirm dialog -->
+<div id="confirm-bg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:600;align-items:center;justify-content:center">
+  <div id="confirm-box" style="background:#0d1017;border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:28px 28px 20px;width:320px;max-width:92vw;display:flex;flex-direction:column;gap:14px">
+    <div id="confirm-title" style="font-size:15px;font-weight:600;color:#dde2f0"></div>
+    <div id="confirm-body" style="font-size:13px;color:#5a6a80;line-height:1.5"></div>
+    <div style="display:flex;gap:10px;margin-top:4px">
+      <button id="confirm-cancel" style="flex:1;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,0.1);background:#111520;color:#5a6a80;font-size:13px;font-weight:500;cursor:pointer;transition:background .1s,color .1s">Cancel</button>
+      <button id="confirm-ok" style="flex:1;height:36px;border-radius:999px;border:1px solid rgba(224,80,96,0.3);background:rgba(224,80,96,0.1);color:#e05060;font-size:13px;font-weight:600;cursor:pointer;transition:background .1s">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-bg">
+  <div id="modal">
+    <div id="modal-header">
+      <h2>📚 Strat Library</h2>
+      <button id="modal-close">×</button>
+    </div>
+    <div id="modal-body"><div id="strat-list"></div></div>
+    <div id="modal-actions">
+      <button class="modal-action-btn primary" id="export-book-btn">⬇ Export</button>
+      <button class="modal-action-btn" id="import-book-btn">⬆ Import</button>
+    </div>
+  </div>
+</div>
+
+<!-- Mobile: Notes bottom sheet -->
+<div id="mob-notes-overlay" class="mob-sheet-overlay">
+  <div id="mob-notes-sheet" class="mob-sheet">
+    <div class="mob-sheet-row">
+      <h3>📝 Notes</h3>
+      <button class="mob-close-btn" id="mob-notes-close">×</button>
+    </div>
+    <textarea id="mob-notes-ta" placeholder="Describe the strategy..." inputmode="text"></textarea>
+    <button class="mob-done-btn" id="mob-notes-done">Save Notes</button>
+  </div>
+</div>
+
+<!-- Mobile: Color picker bottom sheet -->
+<div id="mob-color-overlay" class="mob-sheet-overlay">
+  <div id="mob-color-sheet" class="mob-sheet">
+    <div class="mob-sheet-row">
+      <h3>🎨 Colors</h3>
+      <button class="mob-close-btn" id="mob-color-close">×</button>
+    </div>
+    <div>
+      <div class="mob-color-section-label">Line Color</div>
+      <div class="mob-color-row" id="mob-line-colors">
+        <div class="mob-dot active" data-color="#60aaff" style="background:#60aaff;border-color:#fff"></div>
+        <div class="mob-dot" data-color="#e8c840" style="background:#e8c840"></div>
+        <div class="mob-dot" data-color="#60cc60" style="background:#60cc60"></div>
+        <div class="mob-dot" data-color="#e06040" style="background:#e06040"></div>
+        <div class="mob-dot" data-color="#cc60cc" style="background:#cc60cc"></div>
+        <div class="mob-dot" data-color="#ffffff" style="background:#fff"></div>
+      </div>
+    </div>
+    <div>
+      <div class="mob-color-section-label">Player Color</div>
+      <div class="mob-color-row" id="mob-player-colors">
+        <div class="mob-dot active" data-pcolor="blue"   style="background:#4a9ed8;border-color:#fff"></div>
+        <div class="mob-dot" data-pcolor="orange" style="background:#e05500"></div>
+        <div class="mob-dot" data-pcolor="purple" style="background:#9955dd"></div>
+        <div class="mob-dot" data-pcolor="green"  style="background:#33bb44"></div>
+        <div class="mob-dot" data-pcolor="yellow" style="background:#ccaa00"></div>
+      </div>
+    </div>
+    <div>
+      <div class="mob-color-section-label">Waypoint Color</div>
+      <div class="mob-color-row" id="mob-waypoint-colors">
+        <div class="mob-dot active" data-wcolor="yellow" style="background:#e8c840;border-color:#fff"></div>
+        <div class="mob-dot" data-wcolor="blue"   style="background:#4a9ed8"></div>
+        <div class="mob-dot" data-wcolor="green"  style="background:#33bb44"></div>
+        <div class="mob-dot" data-wcolor="red"    style="background:#dd3333"></div>
+        <div class="mob-dot" data-wcolor="purple" style="background:#9955dd"></div>
+        <div class="mob-dot" data-wcolor="white"  style="background:#ddd"></div>
+      </div>
+    </div>
+    <button class="mob-done-btn" id="mob-color-done">Done</button>
+  </div>
+</div>
+
+<!-- Mobile: Actions bottom sheet -->
+<div id="mob-actions-overlay" class="mob-sheet-overlay">
+  <div id="mob-actions-sheet" class="mob-sheet">
+    <div class="mob-sheet-row">
+      <h3>Actions</h3>
+      <button class="mob-close-btn" id="mob-actions-close">×</button>
+    </div>
+    <div class="mob-action-grid">
+      <button class="mob-action-btn success" id="mob-save-btn">
+        <span class="mob-action-icon">💾</span>Save local
+      </button>
+      <button class="mob-action-btn team-save" id="mob-save-team"><span class="mob-action-icon">▤</span>Add to playbook</button>
+      <button class="mob-action-btn" id="mob-lib-btn">
+        <span class="mob-action-icon">📚</span>Library
+      </button>
+      <button class="mob-action-btn" id="mob-export-btn">
+        <span class="mob-action-icon">🖼</span>Export PNG
+      </button>
+      <button class="mob-action-btn" id="mob-share-btn">
+        <span class="mob-action-icon">🔗</span>Share Link
+      </button>
+      <button class="mob-action-btn" id="mob-new-btn">
+        <span class="mob-action-icon">📄</span>New Board
+      </button>
+      <button class="mob-action-btn" id="mob-notes-btn">
+        <span class="mob-action-icon">📝</span>Notes
+      </button>
+      <button class="mob-action-btn" id="mob-spawns-btn">
+        <span class="mob-action-icon">📍</span>Spawns
+      </button>
+      <button class="mob-action-btn danger" id="mob-clear-btn" style="grid-column:span 2">
+        <span class="mob-action-icon">🗑</span>Clear Board
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Mobile: Selected element bottom sheet -->
+<div id="mob-sel-overlay" class="mob-sheet-overlay">
+  <div id="mob-sel-sheet" class="mob-sheet">
+    <div class="mob-sheet-row">
+      <h3>Selected Element</h3>
+      <button class="mob-close-btn" id="mob-sel-close">×</button>
+    </div>
+    <div id="mob-sel-info">Nothing selected — tap an element on the board first.</div>
+    <button class="mob-del-btn" id="mob-del-btn" style="display:none">🗑 Delete</button>
+  </div>
+</div>
+
+<!-- ── Colour popouts (appended to body so they're not clipped by overflow:hidden) ── -->
+<div id="popout-line" class="clr-popout" role="menu" aria-label="Line colour">
+  <div class="clr-swatch active" data-color="#60aaff" style="background:#60aaff" data-tip="Blue"></div>
+  <div class="clr-swatch" data-color="#e8c840" style="background:#e8c840" data-tip="Yellow"></div>
+  <div class="clr-swatch" data-color="#60cc60" style="background:#60cc60" data-tip="Green"></div>
+  <div class="clr-swatch" data-color="#e06040" style="background:#e06040" data-tip="Red"></div>
+  <div class="clr-swatch" data-color="#cc60cc" style="background:#cc60cc" data-tip="Purple"></div>
+  <div class="clr-swatch" style="background:#fff;border-color:#333" data-color="#ffffff" data-tip="White"></div>
+</div>
+<div id="popout-player" class="clr-popout" role="menu" aria-label="Choose teammate"></div>
+<div id="popout-waypoint" class="clr-popout" role="menu" aria-label="Waypoint colour">
+  <div class="clr-swatch active" data-wcolor="yellow" style="background:#e8c840" data-tip="Yellow"></div>
+  <div class="clr-swatch" data-wcolor="blue"   style="background:#4a9ed8" data-tip="Blue"></div>
+  <div class="clr-swatch" data-wcolor="green"  style="background:#33bb44" data-tip="Green"></div>
+  <div class="clr-swatch" data-wcolor="red"    style="background:#dd3333" data-tip="Red"></div>
+  <div class="clr-swatch" data-wcolor="purple" style="background:#9955dd" data-tip="Purple"></div>
+  <div class="clr-swatch" data-wcolor="white"  style="background:#ddd"    data-tip="White"></div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════
+   GLOBAL TOOLTIP ENGINE
+═══════════════════════════════════════════ */
+const ttEl = document.getElementById('tooltip');
+let ttTimer = null;
+
+function showTip(text, targetEl) {
+  clearTimeout(ttTimer);
+  const r = targetEl.getBoundingClientRect();
+  ttEl.textContent = text;
+  ttEl.classList.remove('show');
+  const inPanel = targetEl.closest('#toolpanel');
+  if (inPanel) {
+    ttEl.style.left = (r.right + 10) + 'px';
+    ttEl.style.top  = (r.top + r.height / 2) + 'px';
+    ttEl.style.transform = 'translateY(-50%)';
+  } else {
+    ttEl.style.left = (r.left + r.width / 2) + 'px';
+    ttEl.style.top  = (r.bottom + 8) + 'px';
+    ttEl.style.transform = 'translateX(-50%)';
+  }
+  ttTimer = setTimeout(() => ttEl.classList.add('show'), 400);
+}
+function hideTip() { clearTimeout(ttTimer); ttEl.classList.remove('show'); }
+document.addEventListener('mouseover', e => { const el = e.target.closest('[data-tip]'); if (el) showTip(el.dataset.tip, el); });
+document.addEventListener('mouseout',  e => { const el = e.target.closest('[data-tip]'); if (el) hideTip(); });
+document.addEventListener('mousedown', hideTip);
+document.addEventListener('scroll', hideTip, true);
+
+/* ═══════════════════════════════════════════
+   CONSTANTS & STATE
+═══════════════════════════════════════════ */
+const cv   = document.getElementById('cv');
+const ctx  = cv.getContext('2d');
+const wrap = document.getElementById('cvwrap');
+
+const BASE = 'https://cdn.jsdelivr.net/gh/MurkyYT/cs2-map-icons@main/images/radars/';
+const MAP_URLS = {
+  de_mirage:   BASE+'de_mirage_radar_psd.png',
+  de_inferno:  BASE+'de_inferno_radar_psd.png',
+  de_dust2:    BASE+'de_dust2_radar_psd.png',
+  de_nuke:     BASE+'de_nuke_radar_psd.png',
+  de_overpass: BASE+'de_overpass_radar_psd.png',
+  de_anubis:   BASE+'de_anubis_radar_psd.png',
+  de_ancient:  BASE+'de_ancient_radar_psd.png',
+  de_vertigo:  BASE+'de_vertigo_radar_psd.png',
+  de_train:    BASE+'de_train_radar_psd.png',
+  de_cache:    BASE+'de_cache_radar_psd.png',
+};
+
+const PLAYER_COLORS = {
+  blue:   {fill:'#0e2f50',stroke:'#4a9ed8',text:'#80c8ff'},
+  orange: {fill:'#3a1800',stroke:'#e05500',text:'#ff8833'},
+  purple: {fill:'#25103a',stroke:'#9955dd',text:'#cc88ff'},
+  green:  {fill:'#0a2a10',stroke:'#33bb44',text:'#77ee88'},
+  yellow: {fill:'#2a2000',stroke:'#ccaa00',text:'#ffe033'},
+  pink:{fill:'#38132b',stroke:'#f16caa',text:'#ffacd4'},cyan:{fill:'#0d3438',stroke:'#45d9d6',text:'#8ef5f2'},red:{fill:'#380c16',stroke:'#f05757',text:'#ff9a9a'},white:{fill:'#343434',stroke:'#e4e4e4',text:'#ffffff'},
+};
+const PLAYER_COLOR_KEYS = ['blue','orange','purple','green','yellow','pink','cyan','red','white'];
+const ENEMY_COLOR = {fill:'#1e1e1e', stroke:'#777777', text:'#aaaaaa'};
+const WAYPOINT_COLORS={yellow:{fill:'#1a1400',stroke:'#e8c840',text:'#e8c840'},blue:{fill:'#0a1a30',stroke:'#4a9ed8',text:'#80c8ff'},green:{fill:'#0a2010',stroke:'#33bb44',text:'#77ee88'},red:{fill:'#2a0a0a',stroke:'#dd3333',text:'#ff7777'},purple:{fill:'#1a0a2e',stroke:'#9955dd',text:'#cc88ff'},white:{fill:'#1a1a1a',stroke:'#dddddd',text:'#ffffff'}};
+const WAYPOINT_COLOR_KEYS=['yellow','blue','green','red','purple','white'];
+const WC_HEX={yellow:'#e8c840',blue:'#4a9ed8',green:'#33bb44',red:'#dd3333',purple:'#9955dd',white:'#dddddd'};
+const PC_HEX = Object.fromEntries(PLAYER_COLOR_KEYS.map(k=>[k,PLAYER_COLORS[k].stroke]));
+let roster=[{id:'bonk',name:'bonk',color:'orange'},{id:'packy',name:'Packy',color:'purple'},{id:'grim',name:'Grim',color:'green'},{id:'akuryo',name:'Akuryo',color:'yellow'},{id:'sponce',name:'Sponce',color:'blue'}];
+let currentRosterId='bonk';
+function rosterPlayer(id){return roster.find(p=>p.id===id);}
+function syncRosterMarker(el){if(el?.type==='player'&&!el.enemy&&el.rosterId){const p=rosterPlayer(el.rosterId);if(p){el.name=p.name;el.color=p.color;}}return el;}
+function rosterOptions(id){return '<option value="">Custom / unassigned</option>'+roster.map(p=>'<option value="'+escapeHTML(p.id)+'" '+(p.id===id?'selected':'')+'>'+escapeHTML(p.name)+' · '+escapeHTML(p.color)+'</option>').join('');}
+function syncRosterSelectors(){
+ const p=rosterPlayer(currentRosterId);if(p)setPlayerColor(p.color,true);
+ for(const id of ['popout-player','mob-player-colors']){const el=document.getElementById(id);if(el)el.innerHTML=roster.map(p=>'<button type="button" class="roster-choice '+(p.id===currentRosterId?'active':'')+'" data-roster-id="'+escapeHTML(p.id)+'"><span style="background:'+PC_HEX[p.color]+'"></span>'+escapeHTML(p.name)+'</button>').join('');}
+}
+function chooseRoster(id){const p=rosterPlayer(id);if(!p)return;currentRosterId=p.id;currentTool='teammate';document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool==='teammate'));document.querySelectorAll('[data-mob-tool]').forEach(b=>b.classList.toggle('active',b.dataset.mobTool==='teammate'));syncRosterSelectors();}
+function assignRoster(el,id){if(!el||el.type!=='player'||el.enemy)return;pushUndo();el.rosterId=id||null;syncRosterMarker(el);updateSidebar(el);updateMobSelSheet();render();}
+async function refreshRoster(){try{const res=await fetch('/api/team?roster=1',{cache:'no-store'});if(res.status===401||res.status===403){location.replace('/login.html');return;}if(res.ok){const data=await res.json();if(Array.isArray(data.roster)&&data.roster.length){roster=data.roster;syncRosterSelectors();elements.forEach(syncRosterMarker);if(selectedEl){updateSidebar(selectedEl);updateMobSelSheet()}render();}}}catch{}}
+
+const MAP_SCALE = {
+  de_mirage:5.00,de_inferno:4.90,de_dust2:4.40,de_nuke:7.00,
+  de_overpass:5.20,de_anubis:5.22,de_ancient:5.00,de_vertigo:4.00,de_train:5.00,de_cache:5.00,
+};
+const SMOKE_WR=144, MOLOTOV_WR=100;
+function smokeRadiusPx()  { return SMOKE_WR   / (MAP_SCALE[currentMap]||5); }
+function molotovRadiusPx(){ return MOLOTOV_WR / (MAP_SCALE[currentMap]||5); }
+
+let W=0,H=0,currentMap='de_mirage',currentTool='draw',currentColor='#60aaff';
+let elements=[],selectedEl=null,undoStack=[];
+let pendingTeammate=null;
+let mapImages={},mapLoaded=false;
+let playerCnt={teammate:1,enemy:1},waypointCnt=1,currentPlayerColor='blue';
+let currentWaypointColor='yellow';
+let waypointColorCnt={yellow:1,blue:1,green:1,red:1,purple:1,white:1};
+
+let vx=0,vy=0,vz=1;
+const MIN_Z=0.3,MAX_Z=8;
+let isPanning=false,panStart=null,panOrigin=null,spaceDown=false;
+let isDragging=false,dragOffset={x:0,y:0};
+let isDrawing=false,drawPath=[];
+let isMeasureDrawing=false,measurePath=[]; // freehand timing tool state
+
+/* ═══════════════════════════════════════════
+   RESIZE
+═══════════════════════════════════════════ */
+function positionControlsPanel(){
+  const key = document.getElementById('controls-key');
+  const panel = document.getElementById('controls-panel');
+  if(!key || !panel) return;
+  const r = key.getBoundingClientRect();
+  panel.style.top  = Math.round(r.top) + 'px';
+  panel.style.left = Math.round(r.left - 270) + 'px'; // 260px wide + 10px gap
+}
+// Reposition on hover
+document.getElementById('controls-key')?.addEventListener('mouseenter', positionControlsPanel);
+window.addEventListener('resize', positionControlsPanel);
+
+function resize(){
+  W=wrap.offsetWidth; H=wrap.offsetHeight;
+  cv.width=W; cv.height=H; render();
+}
+window.addEventListener('resize',resize);
+
+/* ═══════════════════════════════════════════
+   MAP
+═══════════════════════════════════════════ */
+function loadMap(key){
+  if(mapImages[key]){mapLoaded=true;fitMap();return;}
+  mapLoaded=false; setStatus('Loading...');
+  const img=new Image(); img.crossOrigin='anonymous';
+  img.onload=()=>{mapImages[key]=img;if(key===currentMap){mapLoaded=true;setStatus('');fitMap();}};
+  img.onerror=()=>{if(key===currentMap){setStatus('Map load failed — radar provider unavailable');render();}};
+  img.src=MAP_URLS[key];
+}
+function setStatus(m){document.getElementById('map-status').textContent=m;}
+function fitMap(){
+  if(!mapImages[currentMap]){render();return;}
+  const img=mapImages[currentMap];
+  vz=Math.min(MAX_Z,Math.max(MIN_Z,Math.min((W-28)/img.width,(H-28)/img.height))); vx=(W-img.width*vz)/2; vy=(H-img.height*vz)/2;
+  updateZoomUI(); render();
+}
+
+/* ═══════════════════════════════════════════
+   COORDS
+═══════════════════════════════════════════ */
+function toScreen(wx,wy){return{x:vx+wx*vz,y:vy+wy*vz};}
+function toWorld(sx,sy){return{x:(sx-vx)/vz,y:(sy-vy)/vz};}
+
+/* ═══════════════════════════════════════════
+   ZOOM
+═══════════════════════════════════════════ */
+function zoomAt(sx,sy,factor){
+  const nz=Math.min(MAX_Z,Math.max(MIN_Z,vz*factor));
+  const r=nz/vz; vx=sx-(sx-vx)*r; vy=sy-(sy-vy)*r; vz=nz;
+  updateZoomUI(); render();
+}
+function updateZoomUI(){
+  const inp=document.getElementById('zoom-input');
+  if(document.activeElement!==inp) inp.value=Math.round(vz*100);
+}
+document.getElementById('zoom-reset-btn').onclick=fitMap;
+
+const zoomInp=document.getElementById('zoom-input');
+function applyZoomInput(){
+  let val=parseInt(zoomInp.value,10);
+  if(isNaN(val)||val<=0) val=Math.round(vz*100);
+  val=Math.min(800,Math.max(30,val));
+  zoomInp.value=val;
+  const newZ=val/100;
+  const cx=W/2, cy=H/2;
+  vx=cx-(cx-vx)*(newZ/vz);
+  vy=cy-(cy-vy)*(newZ/vz);
+  vz=newZ;
+  updateZoomUI(); render();
+}
+zoomInp.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){applyZoomInput();zoomInp.blur();e.preventDefault();return;}
+  if(!e.ctrlKey&&!e.metaKey) e.stopPropagation();
+});
+zoomInp.addEventListener('blur',applyZoomInput);
+zoomInp.addEventListener('focus',()=>zoomInp.select());
+cv.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const r=cv.getBoundingClientRect();
+  // ctrlKey=true  → pinch-to-zoom gesture (trackpad) or Ctrl+scroll (mouse/trackpad) → zoom
+  // large deltaX   → two-finger horizontal scroll (trackpad) → pan
+  // otherwise      → mouse wheel (deltaX≈0, deltaY only) → zoom
+  if(e.ctrlKey||e.metaKey){
+    // Pinch-to-zoom or Ctrl+scroll: zoom centred on cursor
+    const factor=e.deltaY<0?1.05:1/1.05;
+    zoomAt(e.clientX-r.left,e.clientY-r.top,factor);
+  } else if(Math.abs(e.deltaX)>Math.abs(e.deltaY)*0.3||Math.abs(e.deltaX)>3){
+    // Two-finger trackpad scroll (has both axes): pan the map
+    vx-=e.deltaX;
+    vy-=e.deltaY;
+    render();
+  } else {
+    // Pure vertical scroll (mouse wheel): zoom centred on cursor
+    const factor=e.deltaY<0?1.05:1/1.05;
+    zoomAt(e.clientX-r.left,e.clientY-r.top,factor);
+  }
+},{passive:false});
+
+/* ═══════════════════════════════════════════
+   RENDER
+═══════════════════════════════════════════ */
+function drawSpawns(){
+  const data = SPAWN_POINTS[currentMap];
+  if(!data || !mapLoaded) return;
+  const sz = Math.max(3, Math.round(5 * Math.min(vz, 2)));
+  const lw = Math.max(0.6, sz * 0.22);
+  ctx.save();
+  ctx.lineWidth = lw;
+  ctx.strokeStyle = '#90c8ff';
+  for(const [px,py] of data.CT){
+    const sx=vx+px*vz, sy=vy+py*vz;
+    ctx.strokeRect(sx-sz,sy-sz,sz*2,sz*2);
+  }
+  ctx.strokeStyle = '#ffe090';
+  for(const [px,py] of data.T){
+    const sx=vx+px*vz, sy=vy+py*vz;
+    ctx.strokeRect(sx-sz,sy-sz,sz*2,sz*2);
+  }
+  ctx.restore();
+}
+function render(){
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#0d0a0e'; ctx.fillRect(0,0,W,H);
+  if(mapLoaded&&mapImages[currentMap]){
+    const img=mapImages[currentMap];
+    ctx.drawImage(img,vx,vy,img.width*vz,img.height*vz);
+  } else {
+    ctx.fillStyle='#171019'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#b29888'; ctx.font='14px sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('Loading map radar...',W/2,H/2);
+  }
+  if(showSpawns) drawSpawns();
+  for(const el of elements) drawEl(el,el===selectedEl);
+  if(pendingTeammate){
+    ctx.save();ctx.globalAlpha=.85;drawEl(pendingTeammate,false);ctx.restore();
+    const origin=toScreen(pendingTeammate.x,pendingTeammate.y);
+    const aim=pendingTeammate.aim;
+    if(aim&&Math.hypot(aim.x-origin.x,aim.y-origin.y)>3){
+      ctx.save();ctx.strokeStyle='#dbbd8b';ctx.lineWidth=1.3;ctx.setLineDash([4,4]);
+      ctx.beginPath();ctx.moveTo(origin.x,origin.y);ctx.lineTo(aim.x,aim.y);ctx.stroke();ctx.restore();
+    }
+  }
+  if(isDrawing&&drawPath.length>1){
+    const previewPts=drawPath.map(p=>toScreen(p.x,p.y));
+    const previewTip=previewPts[previewPts.length-1];
+    ctx.strokeStyle=currentColor; ctx.lineWidth=2.5;
+    ctx.lineCap='round'; ctx.lineJoin='round'; ctx.setLineDash([5,4]);
+    if(currentTool==='arrow'&&previewPts.length>=2){
+      const ang=_smoothAngle(previewPts);
+      const headSize=Math.max(16,2.5*7);
+      const stopDist=headSize*0.95;
+      ctx.beginPath(); ctx.moveTo(previewPts[0].x,previewPts[0].y);
+      for(let i=1;i<previewPts.length-1;i++) ctx.lineTo(previewPts[i].x,previewPts[i].y);
+      ctx.lineTo(previewTip.x-Math.cos(ang)*stopDist, previewTip.y-Math.sin(ang)*stopDist);
+      ctx.stroke(); ctx.setLineDash([]);
+      _arrowHead(ctx,previewTip,ang,currentColor,headSize);
+    } else {
+      ctx.beginPath(); ctx.moveTo(previewPts[0].x,previewPts[0].y);
+      for(let i=1;i<previewPts.length;i++) ctx.lineTo(previewPts[i].x,previewPts[i].y);
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  // Live timing tool freehand preview
+  if(isMeasureDrawing&&measurePath.length>1){
+    const tmpEl={type:'measure',points:measurePath};
+    drawMeasure(ctx,tmpEl,false,null);
+  }
+  if(isRotatingPlayer) cv.style.cursor='crosshair';
+  else if(isPanning) cv.style.cursor='grabbing';
+  else if(spaceDown) cv.style.cursor='grab';
+  else if(currentTool==='measure') cv.style.cursor='crosshair';
+  else if(currentTool==='select') cv.style.cursor='default';
+  else cv.style.cursor='crosshair';
+}
+
+// Draw a clean arrowhead on canvas context c.
+// 'tip' is the screen-space point the arrow points TO.
+// 'angle' is the direction angle in radians.
+// The stroke line should already be shortened so it stops before the tip.
+function _arrowHead(c,tip,angle,color,size){
+  // Simple solid triangle — no concave notch, just three clean points.
+  // tip:    the pointy end
+  // base L/R: spread at 0.42 rad (~24°) either side, set back by full size
+  // The stroke is already shortened so it meets the base of the head, not the tip.
+  const sin=Math.sin, cos=Math.cos;
+  const bx=tip.x-size*cos(angle);   // base centre point
+  const by=tip.y-size*sin(angle);
+  const spread=size*0.52;            // half-width at the base
+  const perp=angle+Math.PI/2;
+  c.save();
+  c.fillStyle=color;
+  c.beginPath();
+  c.moveTo(tip.x, tip.y);
+  c.lineTo(bx+spread*cos(perp), by+spread*sin(perp));
+  c.lineTo(bx-spread*cos(perp), by-spread*sin(perp));
+  c.closePath();
+  c.fill();
+  c.restore();
+}
+
+// Compute a smoothed end angle from the last N screen-space points.
+// Looks much cleaner than using just the final two raw freehand points.
+function _smoothAngle(screenPts){
+  const n=screenPts.length;
+  if(n<2) return 0;
+  // Weighted average direction over the last min(8,n-1) segments
+  const look=Math.min(8,n-1);
+  let dx=0,dy=0;
+  for(let i=n-look-1;i<n-1;i++){
+    const w=i-(n-look-2); // later segments weighted more
+    dx+=(screenPts[i+1].x-screenPts[i].x)*w;
+    dy+=(screenPts[i+1].y-screenPts[i].y)*w;
+  }
+  return Math.atan2(dy,dx);
+}
+
+function drawEl(el,sel){
+  syncRosterMarker(el);ctx.save();
+  if(sel){ctx.shadowColor='#e8c840';ctx.shadowBlur=10;}
+  if(el.type==='player'){
+    const s=toScreen(el.x,el.y),r=Math.max(4,8*Math.min(vz,2));
+    const pc=el.enemy?ENEMY_COLOR:(PLAYER_COLORS[el.color]||PLAYER_COLORS.blue);
+    const angle=el.angle||0;
+
+    // Circle body
+    ctx.beginPath(); ctx.arc(s.x,s.y,r,0,Math.PI*2);
+    ctx.fillStyle=pc.fill; ctx.fill();
+    ctx.strokeStyle=pc.stroke; ctx.lineWidth=sel?2:1.5; ctx.stroke();
+
+    // Chevron on the edge pointing in facing direction
+    const chevR=r+Math.max(2,r*0.4);
+    const chx=s.x+Math.cos(angle)*chevR;
+    const chy=s.y+Math.sin(angle)*chevR;
+    const cs=Math.max(2.5,r*0.55);
+    const perp=angle+Math.PI/2;
+    ctx.strokeStyle=pc.stroke; ctx.lineWidth=Math.max(1.2,r*0.22); ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.beginPath();
+    ctx.moveTo(chx-Math.cos(perp)*cs+Math.cos(angle+Math.PI)*cs*0.55,
+               chy-Math.sin(perp)*cs+Math.sin(angle+Math.PI)*cs*0.55);
+    ctx.lineTo(chx+Math.cos(angle)*cs*0.7, chy+Math.sin(angle)*cs*0.7);
+    ctx.lineTo(chx+Math.cos(perp)*cs+Math.cos(angle+Math.PI)*cs*0.55,
+               chy+Math.sin(perp)*cs+Math.sin(angle+Math.PI)*cs*0.55);
+    ctx.stroke();
+
+    // Floating name label below the circle
+    if(el.name&&el.name.trim()){
+      const fs=Math.max(11,Math.round(11*Math.min(vz,2)));
+      ctx.font=`600 ${escapeHTML(fs)}px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif`;
+      ctx.textAlign='center'; ctx.textBaseline='top';
+      // Subtle shadow so name reads against any map background
+      ctx.shadowColor='rgba(0,0,0,0.85)'; ctx.shadowBlur=Math.max(2,3*Math.min(vz,2));
+      ctx.fillStyle=el.enemy?'#aaaaaa':(PLAYER_COLORS[el.color]||PLAYER_COLORS.blue).text;
+      ctx.fillText(el.name.trim(), s.x, s.y+r+Math.max(2,3*Math.min(vz,2)));
+      ctx.shadowBlur=0;
+    }
+    // Rotate handle (only when selected)
+    if(sel){
+      const handleDist=r*3.2;
+      const hx=s.x+Math.cos(angle)*handleDist;
+      const hy=s.y+Math.sin(angle)*handleDist;
+      // Dashed line from circle to handle
+      ctx.strokeStyle='rgba(232,200,64,0.5)'; ctx.lineWidth=1; ctx.setLineDash([3,3]);
+      ctx.beginPath(); ctx.moveTo(s.x,s.y); ctx.lineTo(hx,hy); ctx.stroke();
+      ctx.setLineDash([]);
+      // Handle circle
+      const hr=Math.max(6,r*0.85);
+      ctx.beginPath(); ctx.arc(hx,hy,hr,0,Math.PI*2);
+      ctx.fillStyle='#e8c840'; ctx.fill();
+      ctx.strokeStyle='#0d0f14'; ctx.lineWidth=1.5; ctx.stroke();
+      // Curved arrow inside handle to hint at rotation
+      const as=hr*0.42;
+      ctx.strokeStyle='#0d0f14'; ctx.lineWidth=Math.max(1,hr*0.28); ctx.lineCap='round';
+      ctx.beginPath(); ctx.arc(hx,hy,as,angle+0.5,angle+2.2); ctx.stroke();
+      // Arrow tip on the arc
+      const tipA=angle+2.2;
+      const tx=hx+Math.cos(tipA)*as, ty=hy+Math.sin(tipA)*as;
+      const ta=tipA+Math.PI/2;
+      const ts=Math.max(1.5,hr*0.28);
+      ctx.beginPath();
+      ctx.moveTo(tx,ty);
+      ctx.lineTo(tx-Math.cos(ta-0.5)*ts,ty-Math.sin(ta-0.5)*ts);
+      ctx.lineTo(tx-Math.cos(ta+0.5)*ts,ty-Math.sin(ta+0.5)*ts);
+      ctx.closePath(); ctx.fillStyle='#0d0f14'; ctx.fill();
+    }
+  } else if(el.type==='waypoint'){
+    const s=toScreen(el.x,el.y),r=Math.max(7,13*Math.min(vz,2));
+    ctx.beginPath(); ctx.arc(s.x,s.y,r,0,Math.PI*2);
+    const wc=WAYPOINT_COLORS[el.wcolor]||WAYPOINT_COLORS.yellow;
+    ctx.fillStyle=wc.fill; ctx.fill();
+    ctx.strokeStyle=wc.stroke; ctx.lineWidth=sel?2.5:2; ctx.stroke();
+    ctx.fillStyle=wc.text;
+    ctx.font=`bold ${Math.max(7,12*Math.min(vz,2))}px sans-serif`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(el.num,s.x,s.y);
+    if(sel){ctx.globalAlpha=0.3;ctx.strokeStyle=wc.stroke;ctx.lineWidth=5;ctx.beginPath();ctx.arc(s.x,s.y,r+5,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
+  } else if(el.type==='smokezone'){
+    const s=toScreen(el.x,el.y),sr=el.r*vz;
+    drawSmokeZone(s.x,s.y,sr,sel);
+  } else if(el.type==='molotovzone'){
+    const s=toScreen(el.x,el.y),sr=el.r*vz;
+    drawMolotovZone(s.x,s.y,sr,sel);
+  } else if(el.type==='icon'){
+    const s=toScreen(el.x,el.y);
+    drawIcon(el.icon,s.x,s.y,sel);
+  } else if(el.type==='measure'){
+    ctx.restore();
+    drawMeasure(ctx,el,sel,null);
+    return;
+  } else if(el.type==='path'){
+    if(el.points.length<2){ctx.restore();return;}
+    const lw=sel?3:2.2;
+    const color=el.color||currentColor;
+    // Convert all points to screen space once
+    const spts=el.points.map(p=>toScreen(p.x,p.y));
+    const tip=spts[spts.length-1];
+
+    if(el.arrow){
+      // Compute smooth end angle before drawing anything
+      const ang=_smoothAngle(spts);
+      const headSize=Math.max(16,lw*7); // larger, cleaner head
+      // Stroke stops exactly at the base of the head
+      const stopDist=headSize*0.95;
+      const stopX=tip.x-Math.cos(ang)*stopDist;
+      const stopY=tip.y-Math.sin(ang)*stopDist;
+
+      ctx.strokeStyle=color; ctx.lineWidth=lw; ctx.lineCap='round'; ctx.lineJoin='round';
+      ctx.beginPath(); ctx.moveTo(spts[0].x,spts[0].y);
+      for(let i=1;i<spts.length-1;i++) ctx.lineTo(spts[i].x,spts[i].y);
+      ctx.lineTo(stopX,stopY);
+      ctx.stroke();
+      _arrowHead(ctx,tip,ang,color,headSize);
+    } else {
+      ctx.strokeStyle=color; ctx.lineWidth=lw; ctx.lineCap='round'; ctx.lineJoin='round';
+      ctx.beginPath(); ctx.moveTo(spts[0].x,spts[0].y);
+      for(let i=1;i<spts.length;i++) ctx.lineTo(spts[i].x,spts[i].y);
+      ctx.stroke();
+    }
+    if(sel){
+      ctx.strokeStyle='rgba(15,127,255,0.15)'; ctx.lineWidth=8;
+      ctx.lineCap='round'; ctx.lineJoin='round';
+      ctx.beginPath(); ctx.moveTo(spts[0].x,spts[0].y);
+      for(let i=1;i<spts.length;i++) ctx.lineTo(spts[i].x,spts[i].y);
+      ctx.stroke();
+    }
+  } else if(el.type==='text'){
+    const s=toScreen(el.x,el.y);
+    const fs=Math.max(6,(el.fontSize||14)*vz);
+    const PAD=6;
+    const lineH=fs*1.4;
+    ctx.font=`500 ${escapeHTML(fs)}px sans-serif`; ctx.textAlign='left'; ctx.textBaseline='top';
+    const autoW=ctx.measureText(el.text).width;
+    const bwInner=el.width?el.width*vz:autoW;
+    const lines=wrapTextLines(ctx,el.text,bwInner);
+    const autoH=lines.length*lineH+PAD*1.5;
+    const bw=bwInner+PAD*2;
+    const bh=el.height?el.height*vz:autoH;
+    ctx.fillStyle='rgba(0,0,0,0.75)';
+    ctx.beginPath(); ctx.roundRect(s.x,s.y,bw,bh,4); ctx.fill();
+    ctx.save();
+    ctx.beginPath(); ctx.rect(s.x+2,s.y+2,bw-4,bh-4); ctx.clip();
+    ctx.fillStyle='#fff';
+    lines.forEach((ln,i)=>ctx.fillText(ln,s.x+PAD,s.y+PAD*0.6+i*lineH));
+    ctx.restore();
+    if(sel){
+      ctx.strokeStyle='#e8c840'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.roundRect(s.x-2,s.y-2,bw+4,bh+4,5); ctx.stroke();
+      const hx=s.x+bw, hy=s.y+bh;
+      ctx.fillStyle='#e8c840';
+      ctx.beginPath(); ctx.arc(hx,hy,7,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#111'; ctx.font='bold 9px sans-serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('⤡',hx,hy);
+    }
+  }
+  ctx.restore();
+}
+
+function drawSmokeZone(sx,sy,sr,sel){
+  ctx.save();
+  ctx.globalAlpha=0.22;
+  ctx.beginPath(); ctx.arc(sx,sy,sr,0,Math.PI*2);
+  ctx.fillStyle='#b0cce0'; ctx.fill();
+  ctx.globalAlpha=0.55;
+  ctx.strokeStyle='#c8dff0'; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.globalAlpha=0.12;
+  ctx.beginPath(); ctx.arc(sx,sy,sr*0.55,0,Math.PI*2);
+  ctx.fillStyle='#8ab0cc'; ctx.fill();
+  ctx.globalAlpha=1;
+  const fs=Math.max(9,Math.min(sr*0.45,16));
+  ctx.font=`600 ${escapeHTML(fs)}px sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillStyle='rgba(180,210,230,0.85)'; ctx.fillText('S',sx,sy);
+  if(sel){ctx.strokeStyle='rgba(232,200,64,0.6)';ctx.lineWidth=2;ctx.setLineDash([4,3]);ctx.beginPath();ctx.arc(sx,sy,sr+3,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);}
+  ctx.restore();
+}
+
+function drawMolotovZone(sx,sy,sr,sel){
+  ctx.save();
+  ctx.globalAlpha=0.3;
+  ctx.beginPath(); ctx.arc(sx,sy,sr,0,Math.PI*2);
+  ctx.fillStyle='#d04010'; ctx.fill();
+  ctx.globalAlpha=0.6;
+  ctx.strokeStyle='#ff7030'; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.globalAlpha=0.25;
+  ctx.beginPath(); ctx.arc(sx,sy,sr*0.5,0,Math.PI*2);
+  ctx.fillStyle='#ffcc00'; ctx.fill();
+  ctx.globalAlpha=1;
+  drawFlamePath(sx,sy,Math.max(7,Math.min(sr*0.45,20)));
+  if(sel){ctx.strokeStyle='rgba(232,200,64,0.6)';ctx.lineWidth=2;ctx.setLineDash([4,3]);ctx.beginPath();ctx.arc(sx,sy,sr+3,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);}
+  ctx.restore();
+}
+
+function drawFlamePath(cx,cy,size){
+  ctx.save();
+  ctx.translate(cx,cy+size*0.3);
+  ctx.beginPath();
+  ctx.moveTo(0,-size);
+  ctx.bezierCurveTo(size*0.6,-size*0.5,size*0.5,size*0.3,0,size*0.4);
+  ctx.bezierCurveTo(-size*0.5,size*0.3,-size*0.6,-size*0.5,0,-size);
+  ctx.closePath();
+  const g1=ctx.createLinearGradient(0,-size,0,size*0.4);
+  g1.addColorStop(0,'rgba(255,200,0,0.95)');
+  g1.addColorStop(0.5,'rgba(255,80,0,0.9)');
+  g1.addColorStop(1,'rgba(180,20,0,0.8)');
+  ctx.fillStyle=g1; ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(0,-size*0.4);
+  ctx.bezierCurveTo(size*0.25,-size*0.1,size*0.2,size*0.2,0,size*0.3);
+  ctx.bezierCurveTo(-size*0.2,size*0.2,-size*0.25,-size*0.1,0,-size*0.4);
+  ctx.closePath();
+  const g2=ctx.createLinearGradient(0,-size*0.4,0,size*0.3);
+  g2.addColorStop(0,'rgba(255,240,180,0.9)');
+  g2.addColorStop(1,'rgba(255,160,0,0.7)');
+  ctx.fillStyle=g2; ctx.fill();
+  ctx.restore();
+}
+
+// Utility marker art is shared by the canvas and export renderer.
+const utilitySprite=new Image();
+const UTILITY_SPRITES={flash:{x:112,y:120,size:500},nade:{x:825,y:115,size:500},bomb:{x:1690,y:250,size:245}};
+utilitySprite.onload=()=>render();
+utilitySprite.src='/utility-icons.png';
+function drawUtilitySymbol(c,icon,sx,sy,r,sel){
+  const crop=UTILITY_SPRITES[icon];
+  if(!crop)return;
+  const size=Math.max(icon==='bomb'?21:18,r*(icon==='bomb'?3.65:3.15));
+  c.save();
+  if(utilitySprite.complete&&utilitySprite.naturalWidth>0){
+    c.filter=icon==='bomb'?'grayscale(100%) brightness(119%) contrast(103%)':'grayscale(100%) brightness(107%) contrast(103%)';
+    c.shadowColor='rgba(0,0,0,.95)';c.shadowBlur=2.5;
+    c.drawImage(utilitySprite,crop.x,crop.y,crop.size,crop.size,sx-size/2,sy-size/2,size,size);
+    c.filter='none';c.shadowBlur=0;
+  }else{
+    c.font='bold '+Math.max(10,r*1.2)+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#e8e5e0';
+    c.fillText(icon==='bomb'?'C4':icon==='nade'?'HE':'F',sx,sy);
+  }
+  if(sel){c.strokeStyle='#dcb983';c.lineWidth=1.5;c.beginPath();c.arc(sx,sy,size*.56,0,Math.PI*2);c.stroke();}
+  c.restore();
+}
+function drawIcon(icon,sx,sy,sel){
+  const r=Math.max(4,8*Math.min(vz,2));
+  if(icon==='sniper'){drawSniperIcon(sx,sy,sel);return;}
+  if(Object.hasOwn(UTILITY_SPRITES,icon)){drawUtilitySymbol(ctx,icon,sx,sy,r,sel);return;}
+}
+// Shared AWP/sniper draw — matches the toolbar SVG icon exactly.
+// Circle with crosshair lines extending outside + filled centre dot. Red.
+function _drawSniper(c,sx,sy,r,sel){
+  c.save();
+  // Outer circle (no fill — transparent inside like the SVG)
+  c.beginPath(); c.arc(sx,sy,r,0,Math.PI*2);
+  c.fillStyle='rgba(46,10,10,0.55)'; c.fill();
+  c.strokeStyle='#dd2222'; c.lineWidth=Math.max(1,r*0.18); c.stroke();
+  // Crosshair lines — extend from OUTSIDE the circle through the centre
+  // matching the SVG: lines go from edge of a larger radius to the circle edge
+  const outer=r+Math.max(3,r*0.55); // how far lines extend beyond circle
+  const gap=r*0.28;                  // short gap between circle edge and line start
+  c.strokeStyle='#dd2222';
+  c.lineWidth=Math.max(0.8,r*0.15); c.lineCap='round';
+  // Top
+  c.beginPath(); c.moveTo(sx,sy-r-gap); c.lineTo(sx,sy-outer); c.stroke();
+  // Bottom
+  c.beginPath(); c.moveTo(sx,sy+r+gap); c.lineTo(sx,sy+outer); c.stroke();
+  // Left
+  c.beginPath(); c.moveTo(sx-r-gap,sy); c.lineTo(sx-outer,sy); c.stroke();
+  // Right
+  c.beginPath(); c.moveTo(sx+r+gap,sy); c.lineTo(sx+outer,sy); c.stroke();
+  // Centre dot
+  c.beginPath(); c.arc(sx,sy,Math.max(1.2,r*0.22),0,Math.PI*2);
+  c.fillStyle='#dd2222'; c.fill();
+  // Selection ring
+  if(sel){
+    c.strokeStyle='rgba(15,127,255,0.5)'; c.lineWidth=Math.max(1.5,r*0.18);
+    c.beginPath(); c.arc(sx,sy,outer+Math.max(3,r*0.3),0,Math.PI*2); c.stroke();
+  }
+  c.restore();
+}
+function drawSniperIcon(sx,sy,sel){
+  const r=Math.max(4,8*Math.min(vz,2));
+  _drawSniper(ctx,sx,sy,r,sel);
+}
+
+// ── Timer marker draw ────────────────────────────────────────────────────────
+// Renders a pill-shaped label with a clock icon and editable time string.
+// Measure element: {type:'measure', x1,y1, x2,y2}
+// ── CS2 knife-out run speed: 260 units/sec ──────────────────────────────────
+const CS2_RUN_SPEED = 260; // hammer units per second
+
+let showSpawns = true;
+const SPAWN_POINTS = {
+  de_mirage: {
+    CT: [[302.0,721.8],[314.8,737.8],[290.8,702.6],[314.8,702.6],[290.8,737.8]],
+    T:  [[873.2,374.6],[873.2,393.8],[873.2,355.4],[873.2,336.2],[905.2,413.0],[905.2,336.2],[889.2,345.8],[889.2,404.0],[889.2,365.6],[889.2,384.8]],
+  },
+  de_dust2: {
+    CT: [[599.1,197.7],[638.6,183.2],[604.1,181.8],[621.4,172.5],[642.5,201.6]],
+    T:  [[340.0,907.5],[294.3,907.5],[375.9,916.8],[303.4,919.8],[390.0,926.1],[450.7,919.8],[465.5,927.7],[404.5,919.3],[318.2,927.7],[487.3,907.5],[332.0,919.8],[479.3,919.8],[441.6,907.5],[413.4,907.7],[368.0,903.9]],
+  },
+  de_ancient: {
+    CT: [[552.2,93.6],[539.4,87.2],[520.2,87.2],[501.0,87.2],[488.2,93.6]],
+    T:  [[486.6,877.6],[512.2,877.6],[473.8,890.4],[499.4,890.4],[525.0,890.4]],
+  },
+  de_anubis: {
+    CT: [[444.4,213.0],[466.7,231.4],[419.2,231.4],[459.0,217.6],[428.4,217.6]],
+    T:  [[490.8,925.5],[462.1,934.9],[498.9,945.6],[506.1,925.5],[508.0,937.9],[485.1,936.4],[477.4,945.6],[472.8,930.3],[455.9,962.5],[511.1,950.2]],
+  },
+  de_cache: {
+    CT: [[93.1,462.5],[109.1,432.0],[109.1,462.5],[93.1,432.0]],
+    T:  [[912.5,550.0],[926.2,618.5],[916.5,594.7],[923.1,566.4],[893.8,578.4]],
+  },
+  de_nuke: {
+    CT: [[851.0,461.6],[862.6,461.6],[852.1,484.4],[862.4,484.4],[857.9,473.0]],
+    T:  [[225.6,566.1],[231.6,578.1],[235.0,568.0],[235.0,558.9],[217.7,558.9],[215.1,569.9],[225.0,552.4],[215.1,550.3]],
+  },
+  de_inferno: {
+    CT: [[915.1,365.5],[930.4,380.6],[934.7,363.3],[927.1,350.4],[893.7,376.1],[906.1,386.3]],
+    T:  [[86.7,731.0],[115.7,702.0],[87.8,704.3],[102.2,700.0],[84.1,718.2]],
+  },
+  de_overpass: {
+    CT: [[506.2,200.2],[491.5,180.6],[491.9,194.4],[478.5,189.2],[507.9,185.4]],
+    T:  [[650.6,934.0],[661.5,969.8],[673.8,969.8],[647.7,956.0],[660.8,956.0]],
+  },
+  de_vertigo: {
+    CT: [[531.0,209.5],[494.8,225.0],[559.8,211.0],[577.0,205.5],[510.5,209.2]],
+    T:  [[432.2,753.2],[425.0,739.0],[439.2,723.0],[432.2,771.0],[416.5,780.5]],
+  },
+  de_train: {
+    CT: [[815.4,766.4],[805.8,724.8],[786.6,744.0],[794.6,763.2],[771.0,727.2],[763.8,764.6],[787.8,723.6],[803.8,745.6]],
+    T:  [[104.4,213.2],[88.8,206.0],[110.4,199.6],[95.4,191.6],[125.4,227.2],[112.2,187.2]],
+  },
+};
+
+
+// Given a measure element, compute real-world distance in units and time in seconds
+function measureCalc(el){
+  // Sum all segment lengths along the freeform path
+  const pts = el.points || [];
+  let pixelDist = 0;
+  for(let i=1;i<pts.length;i++) pixelDist+=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);
+  const scale = MAP_SCALE[currentMap] || 5;
+  const worldUnits = pixelDist * scale;
+  const seconds = worldUnits / CS2_RUN_SPEED;
+  return { worldUnits, seconds, pixelDist };
+}
+
+// Draw a timing tool element: freeform dashed path + endpoint dots + floating pill
+function drawMeasure(c, el, sel, _vz){
+  const __vz = _vz || vz;
+  const pts = (el.points||[]).map(p=>({x:vx+p.x*__vz, y:vy+p.y*__vz}));
+  if(pts.length < 2) return;
+  const { seconds } = measureCalc(el);
+  const label = seconds.toFixed(1) + 's';
+  const lw = Math.max(1, 1.8*Math.min(__vz,2));
+
+  c.save();
+
+  // Freeform dashed path
+  c.strokeStyle = sel ? '#0f7fff' : 'rgba(15,127,255,0.75)';
+  c.lineWidth = lw;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  c.setLineDash([Math.max(4,6*Math.min(__vz,2)), Math.max(3,4*Math.min(__vz,2))]);
+  c.beginPath(); c.moveTo(pts[0].x,pts[0].y);
+  for(let i=1;i<pts.length;i++) c.lineTo(pts[i].x,pts[i].y);
+  c.stroke();
+  c.setLineDash([]);
+
+  // Endpoint dots
+  const dotR = Math.max(3,4*Math.min(__vz,2));
+  [pts[0], pts[pts.length-1]].forEach(p=>{
+    c.beginPath(); c.arc(p.x,p.y,dotR,0,Math.PI*2);
+    c.fillStyle='#0f7fff'; c.fill();
+    c.strokeStyle='#06080d'; c.lineWidth=Math.max(1,1.5*Math.min(__vz,2)); c.stroke();
+  });
+
+  // Find midpoint along the path by cumulative length
+  let total=0;
+  const lens=[0];
+  for(let i=1;i<pts.length;i++){lens.push(total+=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y));}
+  const half=total/2;
+  let mx=pts[0].x,my=pts[0].y;
+  for(let i=1;i<pts.length;i++){
+    if(lens[i]>=half){
+      const t=(half-lens[i-1])/(lens[i]-lens[i-1]);
+      mx=pts[i-1].x+(pts[i].x-pts[i-1].x)*t;
+      my=pts[i-1].y+(pts[i].y-pts[i-1].y)*t;
+      break;
+    }
+  }
+
+  // Floating pill above path midpoint
+  const fs = Math.max(9, Math.round(11*Math.min(__vz,2)));
+  c.font = `700 ${escapeHTML(fs)}px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif`;
+  c.textBaseline='middle'; c.textAlign='left';
+  const tw = c.measureText(label).width;
+  const PH=Math.max(5,7*Math.min(__vz,2)), PV=Math.max(3,4*Math.min(__vz,2));
+  const pw=tw+PH*2, ph=fs+PV*2, rx=ph/2;
+  const px=mx-pw/2, py=my-ph/2-Math.max(8,12*Math.min(__vz,2));
+
+  c.shadowColor='rgba(0,0,0,0.7)'; c.shadowBlur=Math.max(2,4*Math.min(__vz,2));
+  c.beginPath(); c.roundRect(px,py,pw,ph,rx);
+  c.fillStyle = sel ? '#0d1830' : '#0a1525'; c.fill(); c.shadowBlur=0;
+
+  c.strokeStyle = sel ? '#0f7fff' : 'rgba(15,127,255,0.6)';
+  c.lineWidth = Math.max(1,1.5*Math.min(__vz,2));
+  c.beginPath(); c.roundRect(px,py,pw,ph,rx); c.stroke();
+
+  c.fillStyle = sel ? '#80c8ff' : '#a8d4ff';
+  c.fillText(label, px+PH, py+ph/2);
+
+  if(sel){
+    c.strokeStyle='rgba(15,127,255,0.2)';
+    c.lineWidth=Math.max(4,6*Math.min(__vz,2));
+    c.beginPath(); c.roundRect(px-3,py-3,pw+6,ph+6,rx+3); c.stroke();
+  }
+  c.restore();
+}
+
+function wrapTextLines(ctx, text, maxW){
+  if(!maxW) return [text];
+  const words=text.split(' ');
+  const lines=[];
+  let cur='';
+  for(const w of words){
+    const test=cur?cur+' '+w:w;
+    if(ctx.measureText(test).width>maxW&&cur){
+      lines.push(cur);
+      if(ctx.measureText(w).width>maxW){
+        let part='';
+        for(const ch of w){
+          if(ctx.measureText(part+ch).width>maxW){lines.push(part);part=ch;}
+          else part+=ch;
+        }
+        cur=part;
+      } else { cur=w; }
+    } else { cur=test; }
+  }
+  if(cur) lines.push(cur);
+  return lines.length?lines:[text];
+}
+
+/* ═══════════════════════════════════════════
+   HIT TESTING
+═══════════════════════════════════════════ */
+function getPos(e){
+  const r=cv.getBoundingClientRect();
+  const cl=e.touches?e.touches[0]:e;
+  return{x:cl.clientX-r.left,y:cl.clientY-r.top};
+}
+function distToSeg(pw,aw,bw){
+  const dx=bw.x-aw.x,dy=bw.y-aw.y,len2=dx*dx+dy*dy;
+  const t=len2?Math.max(0,Math.min(1,((pw.x-aw.x)*dx+(pw.y-aw.y)*dy)/len2)):0;
+  return Math.hypot(pw.x-aw.x-t*dx,pw.y-aw.y-t*dy);
+}
+function hitTest(spos){
+  const wp=toWorld(spos.x,spos.y);
+  const tol=Math.max(14,22/vz);
+  for(let i=elements.length-1;i>=0;i--){
+    const el=elements[i];
+    if(el.type==='player'||el.type==='icon'||el.type==='waypoint'){
+      if(Math.hypot(wp.x-el.x,wp.y-el.y)<tol) return el;
+    } else if(el.type==='measure'){
+      const mpts=(el.points||[]).map(p=>({x:vx+p.x*vz,y:vy+p.y*vz}));
+      const lineTol=12;
+      for(let i=0;i<mpts.length-1;i++){
+        const ax=mpts[i].x,ay=mpts[i].y,bx=mpts[i+1].x,by=mpts[i+1].y;
+        const dx=bx-ax,dy=by-ay,len2=dx*dx+dy*dy;
+        const t=len2?Math.max(0,Math.min(1,((spos.x-ax)*dx+(spos.y-ay)*dy)/len2)):0;
+        if(Math.hypot(spos.x-ax-t*dx,spos.y-ay-t*dy)<lineTol) return el;
+      }
+    } else if(el.type==='smokezone'||el.type==='molotovzone'){
+      if(Math.hypot(wp.x-el.x,wp.y-el.y)<el.r+tol) return el;
+    } else if(el.type==='text'){
+      const s=toScreen(el.x,el.y);
+      const fs=Math.max(6,(el.fontSize||14)*vz);
+      ctx.font=`500 ${escapeHTML(fs)}px sans-serif`;
+      const bwInner=el.width?el.width*vz:ctx.measureText(el.text).width;
+      const lines=wrapTextLines(ctx,el.text,bwInner);
+      const lineH=fs*1.4;
+      const bw=bwInner+12;
+      const bh=el.height?el.height*vz:lines.length*lineH+9;
+      if(spos.x>=s.x-5&&spos.x<=s.x+bw+5&&spos.y>=s.y-5&&spos.y<=s.y+bh+5) return el;
+    } else if(el.type==='path'){
+      const stol=10/vz;
+      for(let j=0;j<el.points.length-1;j++)
+        if(distToSeg(wp,el.points[j],el.points[j+1])<stol) return el;
+    }
+  }
+  return null;
+}
+
+/* ═══════════════════════════════════════════
+   UNDO
+═══════════════════════════════════════════ */
+function pushUndo(){undoStack.push(JSON.stringify(elements));if(undoStack.length>50)undoStack.shift();}
+function undo(){if(undoStack.length){elements=JSON.parse(undoStack.pop());selectedEl=null;updateSidebar(null);render();}}
+
+/* ═══════════════════════════════════════════
+   SIDEBAR (desktop)
+═══════════════════════════════════════════ */
+function updateSidebar(el){
+  syncRosterMarker(el);
+  const info=document.getElementById('sel-info');
+  if(!el){info.innerHTML='<span style="color:var(--text3)">Click an element to select</span>';return;}
+  let h='';
+  if(el.type==='player'){
+    if(el.enemy){
+      h=`<div class="si-row">Type: <span>Enemy</span></div>`;
+    } else {
+      h=`<div class="si-row">Type: <span>Teammate</span></div><label class="roster-color-label" for="selected-roster">Assign roster player</label><select class="selected-roster-select" id="selected-roster">${rosterOptions(el.rosterId)}</select>`;
+      if(el.rosterId&&rosterPlayer(el.rosterId)){h+=`<div class="roster-color-label"><i style="background:${PC_HEX[el.color]}"></i> ${escapeHTML(el.name)} · shared color</div>`;}else{
+      h+=`<div style="margin-top:6px;font-size:10px;color:var(--text3);margin-bottom:5px">Player color</div><div style="display:flex;gap:6px;flex-wrap:wrap">`;
+      PLAYER_COLOR_KEYS.forEach(k=>{
+        const active=(el.color||'blue')===k;
+        h+=`<div class="pc-swatch${active?' pc-active':''}" data-pcolor="${k}" style="width:20px;height:20px;border-radius:50%;background:${PC_HEX[k]};border:2px solid ${active?'#fff':'transparent'};cursor:pointer;flex-shrink:0;"></div>`;
+      });
+      h+='</div>';
+      }
+    }
+    if(!el.rosterId||el.enemy)h+=`<div style="margin-top:8px;font-size:10px;color:var(--text3);margin-bottom:5px">Name (optional)</div>`;
+    if(!el.rosterId||el.enemy)h+=`<input id="player-name-input" type="text" value="${escapeHTML(el.name||'')}" placeholder="e.g. IGL, Lurker..."
+         maxlength="20" autocomplete="off" spellcheck="false"
+         style="width:100%;background:var(--bg2);color:var(--text1);border:1px solid var(--border);
+         border-radius:999px;padding:5px 12px;font-size:12px;font-weight:500;outline:none;
+         font-family:inherit;letter-spacing:.02em;transition:border-color .12s;">`;
+  } else if(el.type==='waypoint'){
+    h=`<div class="si-row">Type: <span>Waypoint</span></div><div class="si-row">Number: <span>${escapeHTML(el.num)}</span></div>`;
+    h+=`<div style="margin-top:6px;font-size:10px;color:var(--text3);margin-bottom:5px">Waypoint color</div><div style="display:flex;gap:6px;flex-wrap:wrap">`;
+    WAYPOINT_COLOR_KEYS.forEach(k=>{
+      const active=(el.wcolor||'yellow')===k;
+      h+=`<div class="wc-swatch" data-wcolor="${k}" style="width:20px;height:20px;border-radius:50%;background:${WC_HEX[k]};border:2px solid ${active?'#fff':'transparent'};cursor:pointer;flex-shrink:0;"></div>`;
+    });
+    h+='</div>';
+  } else if(el.type==='smokezone'){
+    h=`<div class="si-row">Type: <span>Smoke Zone</span></div>`;
+  } else if(el.type==='molotovzone'){
+    h=`<div class="si-row">Type: <span>Molotov Zone</span></div>`;
+  } else if(el.type==='measure'){
+    const {seconds,worldUnits} = measureCalc(el);
+    h=`<div class="si-row">Type: <span>Timing Tool</span></div>`;
+    h+=`<div class="si-row">Distance: <span>${Math.round(worldUnits)} u</span></div>`;
+    h+=`<div class="si-row">Time: <span>${seconds.toFixed(2)}s</span></div>`;
+    h+=`<div style="margin-top:4px;font-size:10px;color:var(--text3)">Knife-out run speed (260 u/s)</div>`;
+  } else if(el.type==='icon'){
+    h=`<div class="si-row">Type: <span>${escapeHTML(el.icon.charAt(0).toUpperCase()+el.icon.slice(1))}</span></div>`;
+  } else if(el.type==='path'){
+    h=`<div class="si-row">Type: <span>${el.arrow?'Arrow':'Path'}</span></div>`;
+  } else if(el.type==='text'){
+    const fs=el.fontSize||14;
+    h=`<div class="si-row">Text: <span>${escapeHTML(el.text.slice(0,18))}</span></div>`;
+    h+=`<div style="margin-top:6px;font-size:10px;color:var(--text3);margin-bottom:4px">Font size: <span id="fs-val">${escapeHTML(fs)}px</span></div>`;
+    h+=`<input type="range" id="fs-slider" min="8" max="72" step="1" value="${escapeHTML(fs)}" style="width:100%;accent-color:var(--accent);margin-bottom:6px">`;
+    h+=`<button class="del-btn" id="reset-width-btn" style="background:#0a1e10;color:#60cc80;border-color:#1a4a2a;margin-bottom:4px">↺ Reset to auto</button>`;
+    h+=`<button class="del-btn" id="edit-text-btn" style="background:#0e1e30;color:#60aaff;border-color:#1a3a5a;margin-bottom:4px">✏ Edit text</button>`;
+  }
+  h+='<button class="del-btn" id="del-btn">🗑 Delete selected</button>';
+  info.innerHTML=h;
+  const rs=document.getElementById("selected-roster");if(rs)rs.onchange=()=>assignRoster(selectedEl,rs.value);
+  document.getElementById('del-btn').onclick=()=>{
+    pushUndo();elements=elements.filter(e=>e!==selectedEl);
+    selectedEl=null;updateSidebar(null);render();
+  };
+  // measure tool has no editable input
+  const playerNameInput=document.getElementById('player-name-input');
+  if(playerNameInput){
+    playerNameInput.addEventListener('input',()=>{
+      if(!selectedEl||selectedEl.type!=='player') return;
+      selectedEl.name=playerNameInput.value; render();
+    });
+    playerNameInput.addEventListener('focus',()=>playerNameInput.select());
+  }
+  const fsSlider=document.getElementById('fs-slider');
+  if(fsSlider){
+    fsSlider.addEventListener('input',()=>{
+      if(!selectedEl||selectedEl.type!=='text') return;
+      selectedEl.fontSize=parseInt(fsSlider.value,10);
+      document.getElementById('fs-val').textContent=fsSlider.value+'px';
+      render();
+    });
+  }
+  const resetWBtn=document.getElementById('reset-width-btn');
+  if(resetWBtn){
+    resetWBtn.onclick=()=>{if(!selectedEl||selectedEl.type!=='text')return;pushUndo();selectedEl.width=null;selectedEl.height=null;updateSidebar(selectedEl);render();};
+  }
+  const editBtn=document.getElementById('edit-text-btn');
+  if(editBtn){
+    editBtn.onclick=()=>{
+      if(!selectedEl||selectedEl.type!=='text') return;
+      const txt=prompt('Edit text:',selectedEl.text);
+      if(txt!==null&&txt.trim()){pushUndo();selectedEl.text=txt.trim();updateSidebar(selectedEl);render();}
+    };
+  }
+  info.querySelectorAll('.pc-swatch').forEach(sw=>{
+    sw.addEventListener('click',()=>{
+      if(!selectedEl||selectedEl.type!=='player') return;
+      pushUndo(); selectedEl.color=sw.dataset.pcolor;
+      currentPlayerColor=sw.dataset.pcolor; updateSidebar(selectedEl); render();
+    });
+  });
+  info.querySelectorAll('.wc-swatch').forEach(sw=>{
+    sw.addEventListener('click',()=>{
+      if(!selectedEl||selectedEl.type!=='waypoint') return;
+      pushUndo(); selectedEl.wcolor=sw.dataset.wcolor;
+      currentWaypointColor=sw.dataset.wcolor; updateSidebar(selectedEl); render();
+    });
+  });
+}
+
+/* Mobile selected sheet */
+function updateMobSelSheet(){
+  syncRosterMarker(selectedEl);
+  const info=document.getElementById('mob-sel-info');
+  const delBtn=document.getElementById('mob-del-btn');
+  if(!selectedEl){
+    info.textContent='Nothing selected — tap an element on the board first.';
+    delBtn.style.display='none'; return;
+  }
+  delBtn.style.display='block';
+  let h='';
+  const typeLabel=selectedEl.type==='player'?(selectedEl.enemy?'Enemy':'Teammate')
+    :selectedEl.type==='waypoint'?`Waypoint #${selectedEl.num}`
+    :selectedEl.type==='smokezone'?'Smoke Zone'
+    :selectedEl.type==='molotovzone'?'Molotov Zone'
+    :selectedEl.type==='measure'?`Timing Tool (${measureCalc(selectedEl).seconds.toFixed(1)}s)`
+    :selectedEl.type==='icon'?selectedEl.icon.charAt(0).toUpperCase()+selectedEl.icon.slice(1)
+    :selectedEl.type==='path'?(selectedEl.arrow?'Arrow':'Path')
+    :selectedEl.type==='text'?`Text: "${selectedEl.text.slice(0,20)}"`
+    :selectedEl.type;
+  h=`<div style="font-size:14px;font-weight:600;color:var(--text1);margin-bottom:10px">${escapeHTML(typeLabel)}</div>`;
+
+  if(selectedEl.type==='player'&&!selectedEl.enemy){
+    h+=`<label class="roster-color-label" for="mobile-assigned-roster">Assign roster player</label><select class="selected-roster-select" id="mobile-assigned-roster">${rosterOptions(selectedEl.rosterId)}</select>`;
+  }
+  if(selectedEl.type==='player'&&!selectedEl.enemy&&!selectedEl.rosterId){
+    h+=`<div class="mob-color-section-label">Player color</div><div class="mob-color-swatches">`;
+    PLAYER_COLOR_KEYS.forEach(k=>{
+      const active=(selectedEl.color||'blue')===k;
+      h+=`<div class="mob-swatch${active?' active':''}" data-pcolor="${k}" style="background:${PC_HEX[k]}"></div>`;
+    });
+    h+='</div>';
+  }
+  if(selectedEl.type==='player'&&(!selectedEl.rosterId||selectedEl.enemy)){
+    h+=`<div class="mob-color-section-label" style="margin-top:10px">Name (optional)</div>`;
+    h+=`<input id="mob-player-name" type="text" value="${escapeHTML(selectedEl.name||'')}"
+         placeholder="e.g. IGL, Lurker..." maxlength="20"
+         autocomplete="off" autocorrect="off" spellcheck="false"
+         style="width:100%;background:var(--bg2);color:var(--text1);
+         border:1px solid var(--border);border-radius:999px;
+         padding:10px 16px;font-size:15px;font-weight:500;outline:none;
+         font-family:inherit;-webkit-appearance:none;text-align:center;">`;
+  }
+  if(selectedEl.type==='waypoint'){
+    h+=`<div class="mob-color-section-label" style="margin-top:8px">Waypoint color</div><div class="mob-color-swatches">`;
+    WAYPOINT_COLOR_KEYS.forEach(k=>{
+      const active=(selectedEl.wcolor||'yellow')===k;
+      h+=`<div class="mob-swatch${active?' active':''}" data-wcolor="${k}" style="background:${WC_HEX[k]}"></div>`;
+    });
+    h+='</div>';
+  }
+  if(selectedEl.type==='text'){
+    const fs=selectedEl.fontSize||14;
+    h+=`<div class="mob-color-section-label" style="margin-top:10px">Font size: ${escapeHTML(fs)}px</div>`;
+    h+=`<input type="range" id="mob-fs-slider" min="8" max="72" step="1" value="${escapeHTML(fs)}" style="width:100%;accent-color:var(--accent);margin-bottom:8px">`;
+    h+=`<button class="mob-done-btn" id="mob-edit-text-btn" style="margin-bottom:0">✏ Edit text</button>`;
+  }
+  if(selectedEl.type==='measure'){
+    const {seconds,worldUnits}=measureCalc(selectedEl);
+    h+=`<div class="mob-color-section-label" style="margin-top:10px">Measurement</div>`;
+    h+=`<div style="text-align:center;font-size:28px;font-weight:700;color:#0f7fff;letter-spacing:.04em;margin:8px 0">${seconds.toFixed(1)}s</div>`;
+    h+=`<div style="text-align:center;font-size:12px;color:var(--text2)">${Math.round(worldUnits)} units · knife-out run</div>`;
+  }
+  info.innerHTML=h;
+  const rs=document.getElementById("mobile-assigned-roster");if(rs)rs.onchange=()=>assignRoster(selectedEl,rs.value);
+
+  const fsSlider=document.getElementById('mob-fs-slider');
+  if(fsSlider){
+    fsSlider.addEventListener('input',()=>{
+      if(!selectedEl||selectedEl.type!=='text') return;
+      selectedEl.fontSize=parseInt(fsSlider.value,10); render();
+    });
+  }
+  const editBtn=document.getElementById('mob-edit-text-btn');
+  if(editBtn){
+    editBtn.onclick=()=>{
+      if(!selectedEl||selectedEl.type!=='text') return;
+      const txt=prompt('Edit text:',selectedEl.text);
+      if(txt!==null&&txt.trim()){pushUndo();selectedEl.text=txt.trim();updateMobSelSheet();render();}
+    };
+  }
+  // measure tool has no editable input (mobile)
+  const mobPlayerName=document.getElementById('mob-player-name');
+  if(mobPlayerName){
+    mobPlayerName.addEventListener('input',()=>{
+      if(!selectedEl||selectedEl.type!=='player') return;
+      selectedEl.name=mobPlayerName.value; render();
+    });
+    mobPlayerName.addEventListener('focus',()=>mobPlayerName.select());
+  }
+  info.querySelectorAll('.mob-swatch[data-pcolor]').forEach(sw=>{
+    sw.addEventListener('click',()=>{
+      if(!selectedEl||selectedEl.type!=='player') return;
+      pushUndo(); selectedEl.color=sw.dataset.pcolor;
+      currentPlayerColor=sw.dataset.pcolor; updateMobSelSheet(); render();
+    });
+  });
+  info.querySelectorAll('.mob-swatch[data-wcolor]').forEach(sw=>{
+    sw.addEventListener('click',()=>{
+      if(!selectedEl||selectedEl.type!=='waypoint') return;
+      pushUndo(); selectedEl.wcolor=sw.dataset.wcolor;
+      currentWaypointColor=sw.dataset.wcolor; updateMobSelSheet(); render();
+    });
+  });
+}
+
+/* ═══════════════════════════════════════════
+   TOUCH HANDLING — improved
+   Single finger on canvas = draw/place (when draw tool active)
+   Single finger on canvas = pan (when no draw tool active)
+   Two fingers = pinch-zoom (always)
+   Long-press canvas = select & show bottom sheet
+═══════════════════════════════════════════ */
+let touchPanStart=null,touchPanOrigin=null;
+// Pinch state: we track both start snapshot AND previous-frame midpoint+dist for smooth pan+zoom
+let pinchActive=false;
+let pinchStartDist=0,pinchStartZ=0;
+let pinchPrevMidX=0,pinchPrevMidY=0,pinchPrevDist=0;
+let pinchPanOrigin=null;
+let touchDrawing=false;
+let isPinching=false; // blocks element placement if a second finger arrives mid-gesture
+let longPressTimer=null;
+let touchStartPos=null;
+let isResizingText=false,resizeEl=null;
+let isRotatingPlayer=false,rotateEl=null;
+
+// Returns the screen-space position of a player's rotate handle, or null
+function playerHandlePos(el){
+  if(el.type!=='player') return null;
+  const s=toScreen(el.x,el.y);
+  const r=Math.max(4,8*Math.min(vz,2));
+  const angle=el.angle||0;
+  const handleDist=r*3.2;
+  return{x:s.x+Math.cos(angle)*handleDist, y:s.y+Math.sin(angle)*handleDist, r:Math.max(6,r*0.85)};
+}
+
+const PLACE_TOOLS=new Set(['teammate','enemy','smokezone','molotovzone','flash','nade','bomb','sniper','waypoint','text']);
+const DRAW_TOOLS=new Set(['draw','arrow','measure',...PLACE_TOOLS]);
+
+function touchDist(t){ return Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY); }
+function touchMid(t,r){ return{x:(t[0].clientX+t[1].clientX)/2-r.left,y:(t[0].clientY+t[1].clientY)/2-r.top}; }
+
+cv.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  const r=cv.getBoundingClientRect();
+
+  if(e.touches.length>=2){
+    // Second finger landed — cancel everything single-touch was doing
+    clearTimeout(longPressTimer);
+    touchPanStart=null;
+    touchDrawing=false;
+    pendingTeammate=null;
+    isPinching=true;
+    if(isDrawing){ isDrawing=false; drawPath=[]; render(); }
+
+    // Deselect so the selection highlight doesn't linger during pan/zoom
+    selectedEl=null; updateSidebar(null); render();
+
+    // Snapshot pinch start
+    pinchActive=true;
+    pinchStartDist=touchDist(e.touches);
+    pinchStartZ=vz;
+    pinchPanOrigin={x:vx,y:vy};
+    const m=touchMid(e.touches,r);
+    pinchPrevMidX=m.x; pinchPrevMidY=m.y;
+    pinchPrevDist=pinchStartDist;
+    return;
+  }
+
+  if(e.touches.length===1){
+    isPinching=false;
+    pinchActive=false;
+    const t=e.touches[0];
+    const spos={x:t.clientX-r.left,y:t.clientY-r.top};
+    touchStartPos=spos;
+
+    // Check rotate handle first — bigger hit radius for finger accuracy
+    if(selectedEl&&selectedEl.type==='player'){
+      const h=playerHandlePos(selectedEl);
+      const mobHandleR=Math.max(18, h?h.r*1.8:18);
+      if(h&&Math.hypot(spos.x-h.x,spos.y-h.y)<mobHandleR){
+        isRotatingPlayer=true; rotateEl=selectedEl;
+        clearTimeout(longPressTimer); return;
+      }
+    }
+
+    if(DRAW_TOOLS.has(currentTool)){
+      touchDrawing=true;
+      onDown({button:0,clientX:t.clientX,clientY:t.clientY,touches:e.touches});
+    } else {
+      touchPanStart=spos; touchPanOrigin={x:vx,y:vy};
+      longPressTimer=setTimeout(()=>{
+        const hit=hitTest(spos);
+        if(hit){
+          selectedEl=hit; updateSidebar(hit); updateMobSelSheet(); render();
+          openSheet('mob-sel-overlay');
+          showToast('Element selected');
+        }
+      },500);
+    }
+  }
+},{passive:false});
+
+cv.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  const r=cv.getBoundingClientRect();
+
+  if(e.touches.length>=2&&pinchActive){
+    const m=touchMid(e.touches,r);
+    const d=touchDist(e.touches);
+
+    // Pan: how much has the midpoint moved since last frame?
+    const panDx=m.x-pinchPrevMidX;
+    const panDy=m.y-pinchPrevMidY;
+
+    // Zoom: scale relative to last frame's distance, centred on current midpoint
+    const scaleStep=d/pinchPrevDist;
+    const newZ=Math.min(MAX_Z,Math.max(MIN_Z,vz*scaleStep));
+
+    // Apply zoom centred on midpoint, then apply pan delta
+    vx=m.x-(m.x-vx)*(newZ/vz)+panDx;
+    vy=m.y-(m.y-vy)*(newZ/vz)+panDy;
+    vz=newZ;
+
+    // Save for next frame
+    pinchPrevMidX=m.x; pinchPrevMidY=m.y; pinchPrevDist=d;
+
+    updateZoomUI(); render();
+    return;
+  }
+
+  if(e.touches.length===1&&!isPinching){
+    const t=e.touches[0];
+    const spos={x:t.clientX-r.left,y:t.clientY-r.top};
+    if(touchStartPos&&Math.hypot(spos.x-touchStartPos.x,spos.y-touchStartPos.y)>8){
+      clearTimeout(longPressTimer);
+    }
+    if(isRotatingPlayer&&rotateEl){
+      const s=toScreen(rotateEl.x,rotateEl.y);
+      rotateEl.angle=Math.atan2(spos.y-s.y,spos.x-s.x);
+      clearTimeout(longPressTimer); render();
+    } else if(touchDrawing){
+      onMove({clientX:t.clientX,clientY:t.clientY,touches:e.touches});
+    } else if(touchPanStart){
+      vx=touchPanOrigin.x+(spos.x-touchPanStart.x);
+      vy=touchPanOrigin.y+(spos.y-touchPanStart.y);
+      render();
+    }
+  }
+},{passive:false});
+
+cv.addEventListener('touchend',e=>{
+  e.preventDefault();
+  clearTimeout(longPressTimer);
+
+  if(e.touches.length<2){
+    pinchActive=false;
+    // Keep isPinching=true until ALL fingers lift so stray single-touch
+    // at the end of a pinch can't accidentally place an element
+    if(e.touches.length===0) isPinching=false;
+  }
+
+  if(isRotatingPlayer){ isRotatingPlayer=false; rotateEl=null; render(); }
+  if(touchDrawing&&!isPinching){ const t=e.changedTouches[0];onUp(t?{button:0,clientX:t.clientX,clientY:t.clientY}:{}); touchDrawing=false; }
+  if(e.touches.length===0){ touchPanStart=null; touchStartPos=null; }
+},{passive:false});
+
+/* ═══════════════════════════════════════════
+   MOUSE INPUT (desktop)
+═══════════════════════════════════════════ */
+let middleDown=false;
+
+cv.addEventListener('mousedown',onDown);
+cv.addEventListener('mousemove',onMove);
+cv.addEventListener('mouseup',onUp);
+window.addEventListener('mousemove',e=>{if(pendingTeammate&&e.target!==cv){if(!(e.buttons&1)){cancelTeammatePlacement();return;}onMove(e);}});
+window.addEventListener('mouseup',e=>{if(pendingTeammate&&e.target!==cv&&e.button===0)onUp(e);});
+window.addEventListener('blur',cancelTeammatePlacement);
+cv.addEventListener('touchcancel',cancelTeammatePlacement);
+function cancelTeammatePlacement(){if(!pendingTeammate)return;pendingTeammate=null;render();}
+function orientPendingTeammate(spos){
+  if(!pendingTeammate)return;
+  const origin=toScreen(pendingTeammate.x,pendingTeammate.y);
+  const dx=spos.x-origin.x,dy=spos.y-origin.y;
+  if(Math.hypot(dx,dy)>3){pendingTeammate.angle=Math.atan2(dy,dx);pendingTeammate.aim=spos;}
+}
+cv.addEventListener('auxclick',e=>e.preventDefault());
+cv.addEventListener('contextmenu',e=>{
+  e.preventDefault(); e.stopPropagation();
+  const r=cv.getBoundingClientRect();
+  const spos={x:e.clientX-r.left,y:e.clientY-r.top};
+  const hit=hitTest(spos);
+  if(hit){
+    pushUndo(); elements=elements.filter(el=>el!==hit);
+    if(selectedEl===hit){selectedEl=null;updateSidebar(null);}
+    render(); showToast('Deleted','success');
+  }
+});
+
+function isPanMode(){return spaceDown||(middleDown&&!isDragging);}
+
+function onDown(e){
+  if(e.button===2) return;
+  if(e.button===1){
+    e.preventDefault&&e.preventDefault();
+    middleDown=true;
+    const spos=getPos(e);
+    const wpos=toWorld(spos.x,spos.y);
+    const hit=hitTest(spos);
+    if(hit){
+      selectedEl=hit; isDragging=true;
+      if(hit.type==='path') dragOffset={x:wpos.x-hit.points[0].x,y:wpos.y-hit.points[0].y};
+      else dragOffset={x:wpos.x-hit.x,y:wpos.y-hit.y};
+      updateSidebar(hit);
+    } else {
+      selectedEl=null; updateSidebar(null);
+      isPanning=true; panStart=spos; panOrigin={x:vx,y:vy};
+    }
+    render(); return;
+  }
+  const spos=getPos(e);
+  const wpos=toWorld(spos.x,spos.y);
+  if(isPanMode()){isPanning=true;panStart=spos;panOrigin={x:vx,y:vy};render();return;}
+
+  // Rotate handle for selected player
+  if(selectedEl&&selectedEl.type==='player'){
+    const h=playerHandlePos(selectedEl);
+    if(h&&Math.hypot(spos.x-h.x,spos.y-h.y)<h.r+6){
+      isRotatingPlayer=true; rotateEl=selectedEl; render(); return;
+    }
+  }
+
+  // Resize handle for selected text
+  if(selectedEl&&selectedEl.type==='text'){
+    const s=toScreen(selectedEl.x,selectedEl.y);
+    const fs=Math.max(6,(selectedEl.fontSize||14)*vz);
+    ctx.font=`500 ${escapeHTML(fs)}px sans-serif`;
+    const bwInner=selectedEl.width?selectedEl.width*vz:ctx.measureText(selectedEl.text).width;
+    const lines=wrapTextLines(ctx,selectedEl.text,bwInner);
+    const lineH=fs*1.4;
+    const bw=bwInner+12;
+    const bh=selectedEl.height?selectedEl.height*vz:lines.length*lineH+9;
+    const hx=s.x+bw, hy=s.y+bh;
+    if(Math.hypot(spos.x-hx,spos.y-hy)<14){
+      isResizingText=true; resizeEl=selectedEl; render(); return;
+    }
+  }
+
+  // Always: if clicking an existing player, select it (to expose the rotate handle)
+  // regardless of which tool is active. Clicks on empty space deselect.
+  const hitEl = hitTest(spos);
+  if(hitEl && hitEl.type === 'player'){
+    selectedEl = hitEl;
+    isDragging = true;
+    dragOffset = {x: wpos.x - hitEl.x, y: wpos.y - hitEl.y};
+    updateSidebar(selectedEl); updateMobSelSheet(); render();
+    return;
+  }
+
+  // Clicking empty space deselects
+  if(!hitEl){
+    selectedEl = null;
+    updateSidebar(null);
+  }
+
+  if(currentTool==='select'){
+    selectedEl=hitEl;
+    if(selectedEl){
+      isDragging=true;
+      if(selectedEl.type==='path') dragOffset={x:wpos.x-selectedEl.points[0].x,y:wpos.y-selectedEl.points[0].y};
+      else dragOffset={x:wpos.x-selectedEl.x,y:wpos.y-selectedEl.y};
+    }
+    updateSidebar(selectedEl); render();
+  } else if(currentTool==='draw'||currentTool==='arrow'){
+    isDrawing=true; drawPath=[wpos];
+  } else if(currentTool==='smokezone'||currentTool==='molotovzone'){
+    pushUndo();
+    const r=currentTool==='smokezone'?smokeRadiusPx():molotovRadiusPx();
+    elements.push({type:currentTool,x:wpos.x,y:wpos.y,r}); render();
+  } else if(currentTool==='text'){
+    const txt=prompt('Label text:');
+    if(txt&&txt.trim()){pushUndo();elements.push({type:'text',x:wpos.x,y:wpos.y,text:txt.trim(),fontSize:14,width:null,height:null});render();}
+  } else if(currentTool==='waypoint'){
+    pushUndo();
+    const usedNums=new Set(elements.filter(e=>e.type==='waypoint'&&e.wcolor===currentWaypointColor).map(e=>e.num));
+    let wnum=1; while(usedNums.has(wnum)) wnum++;
+    elements.push({type:'waypoint',x:wpos.x,y:wpos.y,num:wnum,wcolor:currentWaypointColor});
+    render();
+  } else if(currentTool==='teammate'){
+    selectedEl=null;updateSidebar(null);
+    const p=rosterPlayer(currentRosterId);
+    pendingTeammate={type:'player',x:wpos.x,y:wpos.y,team:'teammate',enemy:false,color:p?.color||currentPlayerColor,angle:0,rosterId:p?.id||null,name:p?.name||''};
+    render();
+  } else {
+    pushUndo();
+    if(currentTool==='enemy'){
+      elements.push({type:'player',x:wpos.x,y:wpos.y,team:'enemy',enemy:true,color:'grey'});
+    } else if(currentTool==='measure'){
+      // Freehand: start drawing on mousedown
+      isMeasureDrawing=true;
+      measurePath=[wpos];
+      render(); return;
+    } else {
+      elements.push({type:'icon',x:wpos.x,y:wpos.y,icon:currentTool});
+    }
+    render();
+  }
+}
+
+function onMove(e){
+  const spos=getPos(e);
+  if(pendingTeammate){orientPendingTeammate(spos);render();return;}
+  const wpos=toWorld(spos.x,spos.y);
+  // Accumulate freehand timing path
+  if(isMeasureDrawing&&currentTool==='measure'){
+    const last=measurePath[measurePath.length-1];
+    if(Math.hypot(wpos.x-last.x,wpos.y-last.y)>3/vz){
+      measurePath.push(wpos); render();
+    }
+  }
+  if(isRotatingPlayer&&rotateEl){
+    // Angle = direction from player centre to mouse position
+    const s=toScreen(rotateEl.x,rotateEl.y);
+    rotateEl.angle=Math.atan2(spos.y-s.y,spos.x-s.x);
+    render(); return;
+  }
+  if(isResizingText&&resizeEl){
+    const s=toScreen(resizeEl.x,resizeEl.y);
+    const PAD=12;
+    const screenW=Math.max(PAD+20,spos.x-s.x);
+    resizeEl.width=Math.max(10,(screenW-PAD)/vz);
+    const screenH=Math.max(PAD+10,spos.y-s.y);
+    resizeEl.height=Math.max(8,(screenH-PAD*0.75)/vz);
+    render(); return;
+  }
+  if(isPanning&&panStart){vx=panOrigin.x+(spos.x-panStart.x);vy=panOrigin.y+(spos.y-panStart.y);render();return;}
+  if(isDragging&&selectedEl){
+    if(selectedEl.type==='path'){
+      const bx=selectedEl.points[0].x,by=selectedEl.points[0].y;
+      const dx=wpos.x-dragOffset.x-bx,dy=wpos.y-dragOffset.y-by;
+      selectedEl.points=selectedEl.points.map(p=>({x:p.x+dx,y:p.y+dy}));
+      dragOffset={x:wpos.x-selectedEl.points[0].x,y:wpos.y-selectedEl.points[0].y};
+    } else {selectedEl.x=wpos.x-dragOffset.x;selectedEl.y=wpos.y-dragOffset.y;}
+    render();
+  } else if(isDrawing){
+    const last=drawPath[drawPath.length-1];
+    if(Math.hypot(wpos.x-last.x,wpos.y-last.y)>4/vz){drawPath.push(wpos);render();}
+  }
+}
+
+function onUp(e){
+  if(pendingTeammate){
+    if(e&&typeof e.button==='number'&&e.button!==0)return;
+    if(e&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY))orientPendingTeammate(getPos(e));
+    const {aim,...player}=pendingTeammate;pendingTeammate=null;
+    pushUndo();elements.push(player);render();return;
+  }
+  if(isRotatingPlayer){isRotatingPlayer=false;rotateEl=null;render();return;}
+  if(isResizingText){isResizingText=false;resizeEl=null;render();return;}
+  if(e&&e.button===1){middleDown=false;if(isDragging)isDragging=false;if(isPanning)isPanning=false;render();return;}
+  if(isPanning){isPanning=false;render();return;}
+  if(isMeasureDrawing&&measurePath.length>1){
+    pushUndo();
+    elements.push({type:'measure',points:[...measurePath]});
+    isMeasureDrawing=false; measurePath=[]; render(); return;
+  }
+  isMeasureDrawing=false; measurePath=[];
+  if(isDrawing&&drawPath.length>2){
+    pushUndo();
+    elements.push({type:'path',points:[...drawPath],color:currentColor,arrow:currentTool==='arrow'});
+  }
+  isDrawing=false;isDragging=false;drawPath=[];render();
+}
+
+/* ═══════════════════════════════════════════
+   KEYBOARD
+═══════════════════════════════════════════ */
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&pendingTeammate){cancelTeammatePlacement();e.preventDefault();return;}
+  if(e.code==='Space'&&document.activeElement===document.body){spaceDown=true;render();e.preventDefault();}
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'){undo();e.preventDefault();}
+  if((e.key==='Delete'||e.key==='Backspace')&&selectedEl&&document.activeElement===document.body){
+    pushUndo();elements=elements.filter(el=>el!==selectedEl);selectedEl=null;updateSidebar(null);render();
+  }
+  const inInput=document.activeElement&&['INPUT','TEXTAREA'].includes(document.activeElement.tagName)||document.activeElement?.contentEditable==='true';
+  if(!inInput){
+    if(e.key==='='||e.key==='+'){zoomAt(W/2,H/2,1.2);e.preventDefault();}
+    if(e.key==='-'){zoomAt(W/2,H/2,1/1.2);e.preventDefault();}
+    if(e.key==='0'){fitMap();e.preventDefault();}
+  }
+});
+document.addEventListener('keyup',e=>{if(e.code==='Space'){spaceDown=false;render();}});
+
+/* ═══════════════════════════════════════════
+   DESKTOP TOOLBAR WIRING
+═══════════════════════════════════════════ */
+document.querySelectorAll('[data-tool]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('[data-tool]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentTool=btn.dataset.tool;
+  });
+});
+document.querySelectorAll('.pc-global').forEach(dot=>{
+  dot.addEventListener('click',()=>{
+    document.querySelectorAll('.pc-global').forEach(d=>{d.style.borderColor='transparent';d.classList.remove('active');});
+    dot.style.borderColor='#fff'; dot.classList.add('active');
+    setPlayerColor(dot.dataset.pcolor);
+  });
+});
+document.querySelectorAll('.wc-global').forEach(dot=>{
+  dot.addEventListener('click',()=>{
+    document.querySelectorAll('.wc-global').forEach(d=>{d.style.borderColor='transparent';d.classList.remove('active');});
+    dot.style.borderColor='#fff'; dot.classList.add('active');
+    currentWaypointColor=dot.dataset.wcolor;
+  });
+});
+document.querySelectorAll('.c-dot').forEach(dot=>{
+  dot.addEventListener('click',()=>{
+    document.querySelectorAll('.c-dot').forEach(d=>d.classList.remove('active'));
+    dot.classList.add('active'); currentColor=dot.dataset.color;
+  });
+});
+function setPlayerColor(colorKey,fromRoster=false){
+  if(!fromRoster&&currentRosterId){currentRosterId='';}
+  currentPlayerColor=colorKey;
+  const pc=PLAYER_COLORS[colorKey]||PLAYER_COLORS.blue;
+  const fill=document.getElementById('teammate-fill');
+  if(fill){fill.setAttribute('fill',pc.fill);fill.setAttribute('stroke',pc.stroke);}
+  const icon=document.getElementById('teammate-icon');
+  if(icon){icon.querySelectorAll('circle:not(#teammate-fill),path').forEach(el=>{el.setAttribute('fill',pc.stroke);});}
+}
+document.getElementById('map-sel').addEventListener('change',e=>{currentMap=e.target.value;mapLoaded=false;loadMap(currentMap);});
+document.getElementById('undo-btn').addEventListener('click',undo);
+document.getElementById('clear-btn').addEventListener('click',()=>doClear());
+document.getElementById('share-btn').addEventListener('click',doShare);
+document.getElementById('export-btn').addEventListener('click',doExport);
+document.getElementById('save-btn').addEventListener('click',doSave);
+document.getElementById('new-btn').addEventListener('click',doNew);
+document.getElementById('library-btn').addEventListener('click',openLibrary);
+document.getElementById('spawns-btn').addEventListener('click',()=>{ showSpawns=!showSpawns; document.getElementById('spawns-btn').classList.toggle('active',showSpawns); render(); });
+
+/* ═══════════════════════════════════════════
+   SHARED ACTIONS
+═══════════════════════════════════════════ */
+function doClear(){
+  showConfirm('Clear the entire board?','This cannot be undone.',()=>{
+    pushUndo(); elements=[]; playerCnt={teammate:1,enemy:1}; waypointCnt=1;
+    waypointColorCnt={yellow:1,blue:1,green:1,red:1,purple:1,white:1};
+    selectedEl=null; updateSidebar(null); render(); showToast('Board cleared','success');
+  });
+}
+function doNew(){
+  if(!elements.length){ _doNewBoard(); return; }
+  showConfirm('Start a new board?','Unsaved changes will be lost.',_doNewBoard); return;
+}
+function _doNewBoard(){
+  pushUndo(); elements=[]; playerCnt={teammate:1,enemy:1}; waypointCnt=1;
+  waypointColorCnt={yellow:1,blue:1,green:1,red:1,purple:1,white:1};
+  document.getElementById('sname').value='New Strategy';
+  document.getElementById('mob-sname').value='New Strategy';
+  getNotesEditor().innerHTML='';
+  document.getElementById('mob-notes-ta').value='';
+  selectedEl=null; updateSidebar(null); render(); syncNotesBar();
+  showToast('New board','success');
+}
+function doSave(){
+  const state=getBoardState();
+  if(!state.name.trim()){showToast('Give this strat a name first','error');return;}
+  const lib=getLibrary();
+  const idx=lib.findIndex(s=>s.name===state.name&&s.map===state.map);
+  state.savedAt=Date.now();
+  if(idx>=0){lib[idx]=state;showToast('Strat updated ✓','success');}
+  else{lib.push(state);showToast('Strat saved ✓','success');}
+  saveLibrary(lib);
+}
+function doShare(){
+  const encoded=encodeState(getBoardState());
+  if(!encoded){showToast('Failed to encode','error');return;}
+  const url=location.origin+location.pathname+'#strat='+encoded;
+  navigator.clipboard.writeText(url).then(()=>showToast('Share link copied ✓','success'))
+    .catch(()=>prompt('Copy this link:',url));
+}
+
+/* ═══════════════════════════════════════════
+   EXPORT PNG
+═══════════════════════════════════════════ */
+function doExport(){
+  const stratName=document.getElementById('sname').value||'strat';
+  const mapName=(document.querySelector('#map-sel option:checked')||{}).textContent||currentMap;
+  const notesHTML=getNotesEditor().innerHTML;
+  const notesHasContent=getNotesEditor().textContent.trim().length>0;
+
+  // ── Compute tight bounding box around the map image + all elements ──
+  const EXPORT_PAD=40; // world-space padding around content
+  let minWX=Infinity,minWY=Infinity,maxWX=-Infinity,maxWY=-Infinity;
+
+  // Include map image bounds
+  if(mapLoaded&&mapImages[currentMap]){
+    const img=mapImages[currentMap];
+    minWX=Math.min(minWX,0);       minWY=Math.min(minWY,0);
+    maxWX=Math.max(maxWX,img.width); maxWY=Math.max(maxWY,img.height);
+  }
+
+  // Include all elements
+  elements.forEach(el=>{
+    if(el.type==='player'||el.type==='icon'||el.type==='waypoint'){
+      const r=22; // world-space radius buffer
+      minWX=Math.min(minWX,el.x-r); minWY=Math.min(minWY,el.y-r);
+      maxWX=Math.max(maxWX,el.x+r); maxWY=Math.max(maxWY,el.y+r);
+    } else if(el.type==='smokezone'||el.type==='molotovzone'){
+      minWX=Math.min(minWX,el.x-el.r); minWY=Math.min(minWY,el.y-el.r);
+      maxWX=Math.max(maxWX,el.x+el.r); maxWY=Math.max(maxWY,el.y+el.r);
+    } else if(el.type==='path'&&el.points.length){
+      el.points.forEach(p=>{
+        minWX=Math.min(minWX,p.x); minWY=Math.min(minWY,p.y);
+        maxWX=Math.max(maxWX,p.x); maxWY=Math.max(maxWY,p.y);
+      });
+    } else if(el.type==='text'){
+      const fs=el.fontSize||14;
+      const tw=el.width||(el.text.length*fs*0.6);
+      const th=el.height||(fs*1.8);
+      minWX=Math.min(minWX,el.x); minWY=Math.min(minWY,el.y);
+      maxWX=Math.max(maxWX,el.x+tw); maxWY=Math.max(maxWY,el.y+th);
+    } else if(el.type==='measure'){
+      (el.points||[]).forEach(p=>{
+        minWX=Math.min(minWX,p.x); minWY=Math.min(minWY,p.y);
+        maxWX=Math.max(maxWX,p.x); maxWY=Math.max(maxWY,p.y);
+      });
+    }
+  });
+
+  // Fallback if board is empty
+  if(!isFinite(minWX)){ minWX=0; minWY=0; maxWX=1024; maxWY=1024; }
+
+  minWX-=EXPORT_PAD; minWY-=EXPORT_PAD;
+  maxWX+=EXPORT_PAD; maxWY+=EXPORT_PAD;
+
+  const contentW=maxWX-minWX, contentH=maxWY-minWY;
+  // Cap at a reasonable export size (4k wide max)
+  const maxDim=3200;
+  const exportZ=Math.min(2, maxDim/Math.max(contentW,contentH));
+  const mapW=Math.round(contentW*exportZ);
+  const mapH=Math.round(contentH*exportZ);
+
+  // ── Render to offscreen canvas at the computed view ──
+  const offMap=document.createElement('canvas');
+  offMap.width=mapW; offMap.height=mapH;
+  const om=offMap.getContext('2d');
+  // Save current viewport, set to export viewport
+  const savedVx=vx,savedVy=vy,savedVz=vz;
+  vx=-minWX*exportZ; vy=-minWY*exportZ; vz=exportZ;
+  // Draw background + map + elements
+  om.fillStyle='#0d0f14'; om.fillRect(0,0,mapW,mapH);
+  if(mapLoaded&&mapImages[currentMap]){
+    const img=mapImages[currentMap];
+    om.drawImage(img,vx,vy,img.width*vz,img.height*vz);
+  }
+  // Swap context temporarily so render() draws into om
+  const realCtx=ctx;
+  // Re-use drawEl but pass our offscreen ctx via a local draw pass
+  for(const el of elements){
+    om.save();
+    drawElToCtx(om,el,false,exportZ);
+    om.restore();
+  }
+  // Restore viewport
+  vx=savedVx; vy=savedVy; vz=savedVz;
+
+  // ── Notes panel: measure content height, then compose ──────────────────────
+  const NOTES_W=320, PAD=20;
+  const HEADER_H=PAD+60; // top pad + title + subtitle + divider
+
+  // Walk the editor DOM into a flat run list
+  function collectNotesRuns(){
+    const runs=[];
+    function walk(node,styles,lCtx){
+      if(node.nodeType===Node.TEXT_NODE){
+        const txt=node.textContent.replace(/\u200B/g,'');
+        if(txt) runs.push({...styles,text:txt,...lCtx});
+        return;
+      }
+      if(node.nodeType!==Node.ELEMENT_NODE) return;
+      const tag=node.tagName.toLowerCase();
+      let s={...styles};
+      const ifs=node.style&&node.style.fontSize;
+      if(ifs) s.fontSize=Math.max(14,parseFloat(ifs)||s.fontSize);
+      if(tag==='b'||tag==='strong'||(node.style.fontWeight&&(node.style.fontWeight==='bold'||parseInt(node.style.fontWeight)>=600))) s.bold=true;
+      if(tag==='i'||tag==='em'||node.style.fontStyle==='italic') s.italic=true;
+      if(tag==='u'||(node.style.textDecoration&&node.style.textDecoration.includes('underline'))) s.underline=true;
+      const isBlock=['p','div','li','ul','ol','h1','h2','h3','h4','blockquote'].includes(tag);
+      let lc={...lCtx};
+      if(tag==='ul') lc={listType:'ul',listDepth:(lCtx.listDepth||0)+1,listIndex:0};
+      if(tag==='ol') lc={listType:'ol',listDepth:(lCtx.listDepth||0)+1,listIndex:0};
+      if(tag==='li'){ lc={...lc,isListItem:true}; lCtx.listIndex=(lCtx.listIndex||0)+1; lc.listIndex=lCtx.listIndex; }
+      if(tag==='br'){ runs.push({...s,...lc,text:'\n'}); return; }
+      for(const child of node.childNodes) walk(child,s,lc);
+      if(isBlock) runs.push({...s,...lc,text:'\n'});
+    }
+    walk(getNotesEditor(),{fontSize:16,bold:false,italic:false,underline:false},
+         {listType:null,listDepth:0,listIndex:0,isListItem:false});
+    return runs;
+  }
+
+  // Layout engine: measure or draw rich text. Returns the final Y reached.
+  function layoutNotes(c,maxW,startY,doDraw){
+    const runs=collectNotesRuns();
+    const logicalLines=[];
+    let cur=[];
+    for(const r of runs){ if(r.text==='\n'){logicalLines.push(cur);cur=[];}else cur.push(r); }
+    if(cur.length) logicalLines.push(cur);
+
+    let y=startY;
+    for(const line of logicalLines){
+      if(!line.length){ y+=10; continue; }
+      const fr=line[0];
+      let prefix='',prefixW=0,indent=0;
+      if(fr.isListItem){
+        indent=(fr.listDepth||1)*16;
+        prefix=fr.listType==='ul'?'\u2022 ':(fr.listIndex+'. ');
+        c.font=`${fr.fontSize||16}px -apple-system,sans-serif`;
+        prefixW=c.measureText(prefix).width;
+      }
+      const words=[];
+      for(const run of line){
+        const fs=run.fontSize||16;
+        c.font=`${run.italic?'italic ':''}${run.bold?'bold ':''}${escapeHTML(fs)}px -apple-system,sans-serif`;
+        const sp=c.measureText(' ').width;
+        for(const word of run.text.split(' ')){ if(word) words.push({word,run,w:c.measureText(word).width,spW:sp}); }
+      }
+      const avail=maxW-indent-prefixW;
+      const rows=[];
+      let rw=[],rW=0;
+      for(const wo of words){
+        const needed=rw.length?rW+wo.spW+wo.w:wo.w;
+        if(needed>avail&&rw.length){ rows.push(rw); rw=[wo]; rW=wo.w; }
+        else{ if(rw.length)rW+=wo.spW+wo.w; else rW=wo.w; rw.push(wo); }
+      }
+      if(rw.length) rows.push(rw);
+      if(!rows.length){ y+=6; continue; }
+
+      for(let ri=0;ri<rows.length;ri++){
+        const row=rows[ri];
+        let x=PAD+indent, rowH=0;
+        for(const wo of row) rowH=Math.max(rowH,wo.run.fontSize||16);
+        if(doDraw){
+          if(ri===0&&prefix){
+            c.font=`${fr.fontSize||16}px -apple-system,sans-serif`;
+            c.fillStyle='#c8cad8'; c.fillText(prefix,x,y); x+=prefixW;
+          }
+          for(const wo of row){
+            const run=wo.run,fs=run.fontSize||16;
+            c.font=`${run.italic?'italic ':''}${run.bold?'bold ':''}${escapeHTML(fs)}px -apple-system,sans-serif`;
+            c.fillStyle='#c8cad8'; c.fillText(wo.word,x,y);
+            if(run.underline){
+              c.strokeStyle='#c8cad8'; c.lineWidth=Math.max(1,fs*0.07);
+              c.beginPath(); c.moveTo(x,y+fs*0.18); c.lineTo(x+wo.w,y+fs*0.18); c.stroke();
+            }
+            x+=wo.w+wo.spW;
+          }
+        }
+        y+=Math.max(rowH*1.55,20);
+      }
+    }
+    return y;
+  }
+
+  // Measure exact notes height via a scratch context (no actual drawing)
+  let notesH=mapH; // default: match map if no notes
+  if(notesHasContent){
+    const scratch=document.createElement('canvas').getContext('2d');
+    const measuredY=layoutNotes(scratch,NOTES_W-PAD*2,HEADER_H,false);
+    notesH=measuredY+PAD; // real content height + bottom padding
+  }
+
+  // Compose: notes panel is exactly as tall as its content,
+  // map is centred vertically if shorter, canvas height = taller of the two
+  const totalH=Math.max(mapH,notesHasContent?notesH:0);
+  const totalW=notesHasContent?mapW+NOTES_W:mapW;
+  const offscreen=document.createElement('canvas');
+  offscreen.width=totalW; offscreen.height=totalH;
+  const oc=offscreen.getContext('2d');
+  oc.fillStyle='#0d0f14'; oc.fillRect(0,0,totalW,totalH);
+
+  const mapOffX=notesHasContent?NOTES_W:0;
+  const mapOffY=notesHasContent?Math.round(Math.max(0,(notesH-mapH)/2)):0;
+  oc.drawImage(offMap,mapOffX,mapOffY);
+
+  if(notesHasContent){
+    // Notes background — only as tall as content, not the full canvas
+    oc.fillStyle='#13161f'; oc.fillRect(0,0,NOTES_W,notesH);
+    // Divider line — full canvas height
+    oc.fillStyle='#2a2f42'; oc.fillRect(NOTES_W-1,0,1,totalH);
+    // Header
+    oc.textAlign='left'; oc.textBaseline='top';
+    oc.fillStyle='#e8c840'; oc.font='bold 22px -apple-system,sans-serif';
+    oc.fillText(stratName,PAD,PAD);
+    oc.fillStyle='#7a8090'; oc.font='500 15px -apple-system,sans-serif';
+    oc.fillText(mapName,PAD,PAD+28);
+    oc.fillStyle='#2a2f42'; oc.fillRect(PAD,PAD+52,NOTES_W-PAD*2,1);
+    // Rich text body
+    oc.textBaseline='top';
+    layoutNotes(oc,NOTES_W-PAD*2,HEADER_H,true);
+  }
+
+  const link=document.createElement('a');
+  link.download=stratName.replace(/\s+/g,'_')+'.png';
+  link.href=offscreen.toDataURL('image/png');
+  link.click();
+  render(); // restore live canvas
+  showToast('PNG exported ✓','success');
+}
+
+// Draw a single element to an arbitrary canvas context (for export)
+function drawElToCtx(c,el,sel,z){
+  const toS=(wx,wy)=>({x:vx+wx*z,y:vy+wy*z});
+  if(el.type==='player'){
+    const s=toS(el.x,el.y),r=Math.max(4,8*Math.min(z,2));
+    const pc=el.enemy?ENEMY_COLOR:(PLAYER_COLORS[el.color]||PLAYER_COLORS.blue);
+    const angle=el.angle||0;
+    c.beginPath(); c.arc(s.x,s.y,r,0,Math.PI*2);
+    c.fillStyle=pc.fill; c.fill();
+    c.strokeStyle=pc.stroke; c.lineWidth=1.5; c.stroke();
+    const chevR=r+Math.max(2,r*0.4);
+    const chx=s.x+Math.cos(angle)*chevR,chy=s.y+Math.sin(angle)*chevR;
+    const cs=Math.max(2.5,r*0.55),perp=angle+Math.PI/2;
+    c.strokeStyle=pc.stroke; c.lineWidth=Math.max(1.2,r*0.22); c.lineCap='round'; c.lineJoin='round';
+    c.beginPath();
+    c.moveTo(chx-Math.cos(perp)*cs+Math.cos(angle+Math.PI)*cs*0.55,chy-Math.sin(perp)*cs+Math.sin(angle+Math.PI)*cs*0.55);
+    c.lineTo(chx+Math.cos(angle)*cs*0.7,chy+Math.sin(angle)*cs*0.7);
+    c.lineTo(chx+Math.cos(perp)*cs+Math.cos(angle+Math.PI)*cs*0.55,chy+Math.sin(perp)*cs+Math.sin(angle+Math.PI)*cs*0.55);
+    c.stroke();
+    // Floating name label
+    if(el.name&&el.name.trim()){
+      const fs=Math.max(11,Math.round(11*Math.min(z,2)));
+      c.font=`600 ${escapeHTML(fs)}px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif`;
+      c.textAlign='center'; c.textBaseline='top';
+      c.shadowColor='rgba(0,0,0,0.85)'; c.shadowBlur=Math.max(2,3*Math.min(z,2));
+      c.fillStyle=el.enemy?'#aaaaaa':(PLAYER_COLORS[el.color]||PLAYER_COLORS.blue).text;
+      c.fillText(el.name.trim(), s.x, s.y+r+Math.max(2,3*Math.min(z,2)));
+      c.shadowBlur=0;
+    }
+  } else if(el.type==='waypoint'){
+    const s=toS(el.x,el.y),r=Math.max(7,13*Math.min(z,2));
+    const wc=WAYPOINT_COLORS[el.wcolor]||WAYPOINT_COLORS.yellow;
+    c.beginPath(); c.arc(s.x,s.y,r,0,Math.PI*2);
+    c.fillStyle=wc.fill; c.fill(); c.strokeStyle=wc.stroke; c.lineWidth=2; c.stroke();
+    c.fillStyle=wc.text; c.font=`bold ${Math.max(7,12*Math.min(z,2))}px sans-serif`;
+    c.textAlign='center'; c.textBaseline='middle'; c.fillText(el.num,s.x,s.y);
+  } else if(el.type==='smokezone'){
+    const s=toS(el.x,el.y),sr=el.r*z;
+    c.globalAlpha=0.22; c.beginPath(); c.arc(s.x,s.y,sr,0,Math.PI*2);
+    c.fillStyle='#b0cce0'; c.fill(); c.globalAlpha=0.55;
+    c.strokeStyle='#c8dff0'; c.lineWidth=1.5; c.stroke(); c.globalAlpha=1;
+    c.font=`600 ${Math.max(9,Math.min(sr*0.45,16))}px sans-serif`;
+    c.textAlign='center'; c.textBaseline='middle';
+    c.fillStyle='rgba(180,210,230,0.85)'; c.fillText('S',s.x,s.y);
+  } else if(el.type==='molotovzone'){
+    const s=toS(el.x,el.y),sr=el.r*z;
+    c.globalAlpha=0.3; c.beginPath(); c.arc(s.x,s.y,sr,0,Math.PI*2);
+    c.fillStyle='#d04010'; c.fill(); c.globalAlpha=0.6;
+    c.strokeStyle='#ff7030'; c.lineWidth=1.5; c.stroke(); c.globalAlpha=1;
+  } else if(el.type==='icon'){
+    const s=toS(el.x,el.y);
+    const iconR=Math.max(4,8*Math.min(z,2)); // player-scale radius
+    if(el.icon==='sniper')_drawSniper(c,s.x,s.y,iconR,false);
+    else if(Object.hasOwn(UTILITY_SPRITES,el.icon))drawUtilitySymbol(c,el.icon,s.x,s.y,iconR,false);
+  } else if(el.type==='measure'){
+    drawMeasure(c,el,false,z);
+  } else if(el.type==='path'){
+    if(el.points.length<2) return;
+    const lw=2.2;
+    const color=el.color||'#60aaff';
+    const epts=el.points.map(p=>toS(p.x,p.y));
+    const etip=epts[epts.length-1];
+    if(el.arrow){
+      const ang=_smoothAngle(epts);
+      const headSize=Math.max(16,lw*7);
+      const stopDist=headSize*0.95;
+      c.strokeStyle=color; c.lineWidth=lw; c.lineCap='round'; c.lineJoin='round';
+      c.beginPath(); c.moveTo(epts[0].x,epts[0].y);
+      for(let i=1;i<epts.length-1;i++) c.lineTo(epts[i].x,epts[i].y);
+      c.lineTo(etip.x-Math.cos(ang)*stopDist, etip.y-Math.sin(ang)*stopDist);
+      c.stroke();
+      _arrowHead(c,etip,ang,color,headSize);
+    } else {
+      c.strokeStyle=color; c.lineWidth=lw; c.lineCap='round'; c.lineJoin='round';
+      c.beginPath(); c.moveTo(epts[0].x,epts[0].y);
+      for(let i=1;i<epts.length;i++) c.lineTo(epts[i].x,epts[i].y);
+      c.stroke();
+    }
+  } else if(el.type==='text'){
+    const s=toS(el.x,el.y);
+    const fs=Math.max(6,(el.fontSize||14)*z);
+    const PAD=6,lineH=fs*1.4;
+    c.font=`500 ${escapeHTML(fs)}px sans-serif`; c.textAlign='left'; c.textBaseline='top';
+    const autoW=c.measureText(el.text).width;
+    const bwInner=el.width?el.width*z:autoW;
+    const lines=wrapTextLines(c,el.text,bwInner);
+    const bw=bwInner+PAD*2,bh=el.height?el.height*z:lines.length*lineH+PAD*1.5;
+    c.fillStyle='rgba(0,0,0,0.75)';
+    c.beginPath(); c.roundRect(s.x,s.y,bw,bh,4); c.fill();
+    c.fillStyle='#fff';
+    lines.forEach((ln,i)=>c.fillText(ln,s.x+PAD,s.y+PAD*0.6+i*lineH));
+  }
+}
+
+/* ═══════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════ */
+let toastTimer=null;
+function showToast(msg,type=''){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className='show'+(type?' '+type:'');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>{t.className='';},2500);
+}
+
+/* ═══════════════════════════════════════════
+   SERIALISATION
+═══════════════════════════════════════════ */
+function escapeHTML(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function sanitizeNotesHTML(value){
+  const doc=new DOMParser().parseFromString(String(value||''),'text/html');
+  const allowed=new Set(['P','DIV','BR','B','STRONG','I','EM','U','S','UL','OL','LI','SPAN','BLOCKQUOTE','H1','H2','H3','FONT']);
+  for(const el of [...doc.body.querySelectorAll('*')]){
+    if(!allowed.has(el.tagName)){if(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','SVG','MATH'].includes(el.tagName))el.remove();else el.replaceWith(...el.childNodes);continue;}
+    const fs=el.style.fontSize;
+    const size=el.getAttribute('size');
+    for(const a of [...el.attributes])el.removeAttribute(a.name);
+    if(/^([1-9][0-9]?)(px|pt|em|rem|%)$/.test(fs))el.style.fontSize=fs;
+    if(el.tagName==='FONT'&&/^[1-7]$/.test(size||''))el.setAttribute('size',size);
+  }
+  return doc.body.innerHTML;
+}
+function getBoardState(){
+  elements.forEach(syncRosterMarker);
+  return{v:1,name:document.getElementById('sname').value,map:currentMap,
+    notes:getNotesEditor().innerHTML,elements,playerCnt,waypointCnt};
+}
+function loadBoardState(state){
+  if(!state||state.v!==1||!Array.isArray(state.elements)||!Object.hasOwn(MAP_URLS,state.map)) return false;
+  elements=state.elements||[]; playerCnt=state.playerCnt||{ct:1,t:1}; waypointCnt=state.waypointCnt||1;
+  waypointColorCnt={yellow:1,blue:1,green:1,red:1,purple:1,white:1};
+  elements.filter(e=>e.type==='waypoint').forEach(e=>{const c=e.wcolor||'yellow';if(waypointColorCnt[c]<=e.num)waypointColorCnt[c]=e.num+1;});
+  document.getElementById('sname').value=state.name||'';
+  document.getElementById('mob-sname').value=state.name||'';
+  getNotesEditor().innerHTML=sanitizeNotesHTML(state.notes);
+  document.getElementById('mob-notes-ta').value=stripHtml(state.notes||'');
+  if(state.map&&state.map!==currentMap){
+    currentMap=state.map;
+    document.getElementById('map-sel').value=currentMap;
+    document.getElementById('mob-map').value=currentMap;
+    loadMap(currentMap);
+  }
+  selectedEl=null; updateSidebar(null); render(); syncNotesBar();
+  return true;
+}
+
+/* ═══════════════════════════════════════════
+   URL SHARE
+═══════════════════════════════════════════ */
+function encodeState(s){
+  try{return btoa(encodeURIComponent(JSON.stringify(s)).replace(/%([0-9A-F]{2})/g,(_,p)=>String.fromCharCode('0x'+p)));}
+  catch(e){return null;}
+}
+function decodeState(h){
+  try{return JSON.parse(decodeURIComponent(Array.from(atob(h),c=>'%'+c.charCodeAt(0).toString(16).padStart(2,'0')).join('')));}
+  catch(e){return null;}
+}
+function loadFromURL(){
+  const hash=location.hash;
+  if(!hash.startsWith('#strat=')) return;
+  const state=decodeState(hash.slice(7));
+  if(state&&loadBoardState(state)){showToast('Strat loaded from link ✓','success');history.replaceState(null,'',location.pathname+location.search);}
+  else showToast('Could not load strat from link','error');
+}
+
+/* ═══════════════════════════════════════════
+   STRAT LIBRARY
+═══════════════════════════════════════════ */
+const LIBRARY_KEY='cs2sb_library_v1';
+function getLibrary(){try{return JSON.parse(localStorage.getItem(LIBRARY_KEY)||'[]');}catch(e){return[];}}
+function saveLibrary(lib){try{localStorage.setItem(LIBRARY_KEY,JSON.stringify(lib));}catch(e){showToast('Storage full','error');}}
+
+const modalBg=document.getElementById('modal-bg');
+document.getElementById('modal-close').addEventListener('click',()=>modalBg.classList.remove('open'));
+modalBg.addEventListener('click',e=>{if(e.target===modalBg)modalBg.classList.remove('open');});
+
+function openLibrary(){
+  const lib=getLibrary(),list=document.getElementById('strat-list');
+  if(lib.length===0){list.innerHTML='<div id="no-strats">No strats saved yet.<br>Draw something and hit Save!</div>';}
+  else{
+    const byMap={};
+    lib.forEach(s=>{(byMap[s.map]=byMap[s.map]||[]).push(s);});
+    list.innerHTML='';
+    for(const [mapKey,strats] of Object.entries(byMap)){
+      const mapName=document.querySelector(`#map-sel option[value="${mapKey}"]`)?.textContent||mapKey;
+      const hdr=document.createElement('div');
+      hdr.style='font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;padding:10px 0 5px;border-bottom:1px solid var(--border);margin-bottom:6px;';
+      hdr.textContent=mapName; list.appendChild(hdr);
+      strats.forEach(s=>{
+        const card=document.createElement('div'); card.className='strat-card';
+        const saved=s.savedAt?new Date(s.savedAt).toLocaleDateString():'';
+        card.innerHTML=`<div class="strat-card-info"><div class="strat-card-name">${escapeHTML(s.name)}</div><div class="strat-card-meta">${saved}${s.notes?'  ·  '+escapeHTML(stripHtml(s.notes).slice(0,40))+(stripHtml(s.notes).length>40?'…':''):''}</div></div><button class="strat-card-del" title="Delete">🗑</button>`;
+        card.querySelector('.strat-card-info').addEventListener('click',()=>{loadBoardState(s);modalBg.classList.remove('open');showToast(`"${s.name}" loaded`,'success');});
+        card.querySelector('.strat-card-del').addEventListener('click',ev=>{ev.stopPropagation();if(!confirm(`Delete "${s.name}"?`))return;saveLibrary(getLibrary().filter(x=>!(x.name===s.name&&x.map===s.map)));openLibrary();showToast('Deleted');});
+        list.appendChild(card);
+      });
+    }
+  }
+  modalBg.classList.add('open');
+}
+
+document.getElementById('export-book-btn').addEventListener('click',()=>{
+  const lib=getLibrary();
+  if(!lib.length){showToast('No strats to export','error');return;}
+  const book={version:1,exportedAt:Date.now(),exportedBy:'stratboard.app',strats:lib};
+  const blob=new Blob([JSON.stringify(book,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.download=`stratbook_${new Date().toISOString().slice(0,10)}.json`;
+  a.href=url; a.click(); URL.revokeObjectURL(url);
+  showToast(`Exported ${lib.length} strat${lib.length!==1?'s':''}`, 'success');
+});
+document.getElementById('import-book-btn').addEventListener('click',()=>document.getElementById('import-file').click());
+document.getElementById('import-file').addEventListener('change',e=>{
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const book=JSON.parse(ev.target.result);
+      const incoming=Array.isArray(book)?book:(book.strats||[]);
+      if(!incoming.length){showToast('No strats found in file','error');return;}
+      const existing=getLibrary();
+      const conflicts=[],fresh=[];
+      incoming.forEach(s=>{
+        const dup=existing.find(e=>e.name===s.name&&e.map===s.map);
+        if(dup) conflicts.push({incoming:s,existing:dup}); else fresh.push(s);
+      });
+      if(fresh.length) saveLibrary([...existing,...fresh]);
+      if(!conflicts.length){showToast(`Imported ${fresh.length} strat${fresh.length!==1?'s':''}`, 'success');openLibrary();}
+      else showConflictUI(conflicts,fresh.length);
+    } catch(err){ showToast('Invalid file','error'); }
+    e.target.value='';
+  };
+  reader.readAsText(file);
+});
+
+function showConflictUI(conflicts,freshCount){
+  const list=document.getElementById('strat-list');
+  list.innerHTML=`<div style="font-size:12px;color:var(--text2);margin-bottom:12px">${freshCount} strat${freshCount!==1?'s':''} imported. ${conflicts.length} conflict${conflicts.length!==1?'s':''} — choose:</div>`;
+  const pending=new Map();
+  conflicts.forEach(c=>{
+    const key=c.incoming.name+'__'+c.incoming.map;
+    pending.set(key,'keep');
+    const mapName=document.querySelector(`#map-sel option[value="${c.incoming.map}"]`)?.textContent||c.incoming.map;
+    const card=document.createElement('div'); card.className='conflict-card';
+    card.innerHTML=`<div class="conflict-name">${escapeHTML(c.incoming.name)} <span style="font-size:10px;color:var(--text3)">${mapName}</span></div><div class="conflict-btns"><button class="conflict-btn keep active-choice" data-key="${escapeHTML(key)}" data-choice="keep">✓ Keep mine</button><button class="conflict-btn replace" data-key="${escapeHTML(key)}" data-choice="replace">↺ Replace</button></div>`;
+    list.appendChild(card);
+  });
+  list.querySelectorAll('.conflict-btn').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const key=btn.dataset.key; pending.set(key,btn.dataset.choice);
+      list.querySelectorAll(`[data-key="${escapeHTML(key)}"]`).forEach(b=>b.classList.remove('active-choice'));
+      btn.classList.add('active-choice');
+    });
+  });
+  const confirmBtn=document.createElement('button');
+  confirmBtn.className='modal-action-btn primary'; confirmBtn.style='margin-top:12px;width:100%;height:38px;border-radius:7px';
+  confirmBtn.textContent='✓ Confirm Choices';
+  confirmBtn.addEventListener('click',()=>{
+    const lib=getLibrary();
+    conflicts.forEach(c=>{
+      if(pending.get(c.incoming.name+'__'+c.incoming.map)==='replace'){
+        const idx=lib.findIndex(e=>e.name===c.incoming.name&&e.map===c.incoming.map);
+        if(idx>=0) lib[idx]=c.incoming;
+      }
+    });
+    saveLibrary(lib);
+    const replaced=Array.from(pending.values()).filter(v=>v==='replace').length;
+    showToast(`Done — ${replaced} replaced`,'success'); openLibrary();
+  });
+  list.appendChild(confirmBtn);
+}
+
+/* ═══════════════════════════════════════════
+   NOTES BAR SYNC
+═══════════════════════════════════════════ */
+function syncNotesBar(){} // notes now live in #notes-editor, no separate display needed
+
+/* ═══════════════════════════════════════════
+   MOBILE SHEET HELPERS
+═══════════════════════════════════════════ */
+function openSheet(id){ document.getElementById(id).classList.add('open'); }
+function closeSheet(id){ document.getElementById(id).classList.remove('open'); }
+function closeAllSheets(){
+  ['mob-notes-overlay','mob-color-overlay','mob-actions-overlay','mob-sel-overlay'].forEach(id=>closeSheet(id));
+}
+// Tap overlay backdrop to close
+['mob-notes-overlay','mob-color-overlay','mob-actions-overlay','mob-sel-overlay'].forEach(id=>{
+  document.getElementById(id).addEventListener('click',e=>{if(e.target.id===id)closeSheet(id);});
+});
+
+/* ═══════════════════════════════════════════
+   MOBILE TOOLBAR WIRING
+═══════════════════════════════════════════ */
+// Tool buttons
+document.querySelectorAll('[data-mob-tool]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('[data-mob-tool]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentTool=btn.dataset.mobTool;
+  });
+});
+
+// Color sheet
+document.getElementById('mob-color-btn').addEventListener('click',()=>openSheet('mob-color-overlay'));
+document.getElementById('mob-color-close').addEventListener('click',()=>closeSheet('mob-color-overlay'));
+document.getElementById('mob-color-done').addEventListener('click',()=>closeSheet('mob-color-overlay'));
+
+// Line color dots
+document.querySelectorAll('#mob-line-colors .mob-dot').forEach(dot=>{
+  dot.addEventListener('click',()=>{
+    document.querySelectorAll('#mob-line-colors .mob-dot').forEach(d=>{d.classList.remove('active');d.style.borderColor='transparent';});
+    dot.classList.add('active'); dot.style.borderColor='#fff';
+    currentColor=dot.dataset.color;
+    // Sync desktop
+    document.querySelectorAll('.c-dot').forEach(d=>d.classList.remove('active'));
+    const match=document.querySelector(`.c-dot[data-color="${dot.dataset.color}"]`);
+    if(match) match.classList.add('active');
+  });
+});
+
+document.getElementById('mob-player-colors').addEventListener('click',e=>{const b=e.target.closest('[data-roster-id]');if(b){chooseRoster(b.dataset.rosterId);closeSheet('mob-color-overlay');}});
+// Waypoint color dots
+document.querySelectorAll('#mob-waypoint-colors .mob-dot').forEach(dot=>{
+  dot.addEventListener('click',()=>{
+    document.querySelectorAll('#mob-waypoint-colors .mob-dot').forEach(d=>{d.classList.remove('active');d.style.borderColor='transparent';});
+    dot.classList.add('active'); dot.style.borderColor='#fff';
+    currentWaypointColor=dot.dataset.wcolor;
+    // Sync desktop
+    document.querySelectorAll('.wc-global').forEach(d=>{d.style.borderColor='transparent';d.classList.remove('active');});
+    const match=document.querySelector(`.wc-global[data-wcolor="${dot.dataset.wcolor}"]`);
+    if(match){match.style.borderColor='#fff';match.classList.add('active');}
+  });
+});
+
+// Notes sheet
+document.getElementById('mob-notes-btn').addEventListener('click',()=>{
+  // open from actions sheet
+  closeSheet('mob-actions-overlay');
+  document.getElementById('mob-notes-ta').value=stripHtml(getNotesEditor().innerHTML);
+  openSheet('mob-notes-overlay');
+  setTimeout(()=>document.getElementById('mob-notes-ta').focus(),200);
+});
+document.getElementById('mob-notes-close').addEventListener('click',()=>closeSheet('mob-notes-overlay'));
+document.getElementById('mob-notes-done').addEventListener('click',()=>{
+  const val=document.getElementById('mob-notes-ta').value;
+  // Convert plain text back to paragraphs in the rich editor
+  getNotesEditor().innerHTML=val.split('\n').map(l=>l?`<p>${escapeHTML(l)}</p>`:'<p><br></p>').join('');
+  closeSheet('mob-notes-overlay');
+  showToast('Notes saved ✓','success');
+});
+
+// Selected element sheet
+document.getElementById('mob-sel-btn').addEventListener('click',()=>{
+  updateMobSelSheet(); openSheet('mob-sel-overlay');
+});
+document.getElementById('mob-sel-close').addEventListener('click',()=>closeSheet('mob-sel-overlay'));
+document.getElementById('mob-del-btn').addEventListener('click',()=>{
+  if(!selectedEl) return;
+  pushUndo(); elements=elements.filter(e=>e!==selectedEl);
+  selectedEl=null; updateSidebar(null); render();
+  closeSheet('mob-sel-overlay'); showToast('Deleted','success');
+});
+
+// Undo
+document.getElementById('mob-undo-btn').addEventListener('click',undo);
+
+// Actions sheet
+document.getElementById('mob-actions-btn').addEventListener('click',()=>openSheet('mob-actions-overlay'));
+document.getElementById('mob-actions-close').addEventListener('click',()=>closeSheet('mob-actions-overlay'));
+document.getElementById('mob-save-btn').addEventListener('click',()=>{
+  // Sync name from mobile input first
+  document.getElementById('sname').value=document.getElementById('mob-sname').value;
+  doSave(); closeSheet('mob-actions-overlay');
+});
+document.getElementById('mob-lib-btn').addEventListener('click',()=>{ closeSheet('mob-actions-overlay'); openLibrary(); });
+document.getElementById('mob-export-btn').addEventListener('click',()=>{ closeSheet('mob-actions-overlay'); doExport(); });
+document.getElementById('mob-share-btn').addEventListener('click',()=>{ closeSheet('mob-actions-overlay'); doShare(); });
+document.getElementById('mob-new-btn').addEventListener('click',()=>{ closeSheet('mob-actions-overlay'); doNew(); });
+document.getElementById('mob-spawns-btn').addEventListener('click',()=>{ showSpawns=!showSpawns; document.getElementById('spawns-btn')?.classList.toggle('active',showSpawns); render(); closeSheet('mob-actions-overlay'); showToast(showSpawns?'Spawns on ✓':'Spawns off'); });
+document.getElementById('mob-clear-btn').addEventListener('click',()=>{ closeSheet('mob-actions-overlay'); doClear(); });
+
+// Sync mob-sname ↔ desktop sname
+document.getElementById('mob-sname').addEventListener('input',()=>{
+  document.getElementById('sname').value=document.getElementById('mob-sname').value;
+});
+document.getElementById('sname').addEventListener('input',()=>{
+  document.getElementById('mob-sname').value=document.getElementById('sname').value;
+});
+// Sync mob-map ↔ desktop map-sel
+document.getElementById('mob-map').addEventListener('change',()=>{
+  const v=document.getElementById('mob-map').value;
+  document.getElementById('map-sel').value=v;
+  currentMap=v; mapLoaded=false; loadMap(currentMap);
+});
+document.getElementById('map-sel').addEventListener('change',()=>{
+  document.getElementById('mob-map').value=document.getElementById('map-sel').value;
+});
+
+/* ═══════════════════════════════════════════
+   RICH NOTES EDITOR
+═══════════════════════════════════════════ */
+function getNotesEditor(){ return document.getElementById('notes-editor'); }
+function stripHtml(html){
+  const d=new DOMParser().parseFromString(String(html||''),'text/html').body;
+  return d.innerText||d.textContent||'';
+}
+function doc(cmd,val){
+  const ed=getNotesEditor(); ed.focus();
+  document.execCommand(cmd,false,val||null);
+  updateNtBtnStates();
+}
+
+// ── Font size ───────────────────────────────────────────────────────────────
+let currentNotesFontSize='14px';
+
+function applyNotesFontSize(px){
+  currentNotesFontSize=px;
+  const ed=getNotesEditor();
+  ed.focus();
+  const sel=window.getSelection();
+  if(!sel||!sel.rangeCount) return;
+  const range=sel.getRangeAt(0);
+
+  if(!range.collapsed){
+    // Selected text: styleWithCSS makes browser emit a span with font-size
+    document.execCommand('styleWithCSS',false,true);
+    document.execCommand('fontSize',false,px);
+    document.execCommand('styleWithCSS',false,false);
+    // Clean up any legacy <font size> tags some browsers still emit
+    ed.querySelectorAll('font[size]').forEach(f=>{
+      f.style.fontSize=px; f.removeAttribute('size');
+    });
+  } else {
+    // Collapsed caret: insert a sized span with a zwsp so caret lands inside it.
+    // insertHTML is the one execCommand that reliably works in all contexts
+    // including inside <li> elements.
+    const html=`<span id="__ntfs" style="font-size:${px}">​</span>`;
+    document.execCommand('insertHTML',false,html);
+    const injected=ed.querySelector('#__ntfs');
+    if(injected){
+      injected.removeAttribute('id');
+      // Place caret after the zwsp so typing appends normally
+      const r=document.createRange();
+      r.setStart(injected.firstChild,1);
+      r.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+  }
+  updateNtBtnStates();
+}
+
+document.getElementById('nt-fontsize').addEventListener('change',function(){
+  applyNotesFontSize(this.value);
+});
+
+// List insertion
+function docList(cmd){
+  const ed=getNotesEditor(); ed.focus();
+  document.execCommand(cmd,false,null);
+  // Wrap each new li's content in a sized span
+  ed.querySelectorAll('li').forEach(li=>{
+    if(li.querySelector('span[style*="font-size"]')) return;
+    const html=li.innerHTML||'​';
+    li.innerHTML=`<span style="font-size:${currentNotesFontSize}">${html}</span>`;
+  });
+  // Place caret inside the last li
+  const lis=ed.querySelectorAll('li');
+  if(lis.length){
+    const sp=lis[lis.length-1].querySelector('span')||lis[lis.length-1];
+    const r=document.createRange();
+    r.selectNodeContents(sp); r.collapse(false);
+    const sel=window.getSelection();
+    sel.removeAllRanges(); sel.addRange(r);
+  }
+  updateNtBtnStates();
+}
+
+
+// Update toolbar button active states on selection change
+function updateNtBtnStates(){
+  document.getElementById('nt-bold').classList.toggle('active',document.queryCommandState('bold'));
+  document.getElementById('nt-italic').classList.toggle('active',document.queryCommandState('italic'));
+  document.getElementById('nt-underline').classList.toggle('active',document.queryCommandState('underline'));
+  document.getElementById('nt-ul').classList.toggle('active',document.queryCommandState('insertUnorderedList'));
+  document.getElementById('nt-ol').classList.toggle('active',document.queryCommandState('insertOrderedList'));
+}
+const notesEd=getNotesEditor();
+notesEd.addEventListener('keyup',updateNtBtnStates);
+notesEd.addEventListener('mouseup',updateNtBtnStates);
+notesEd.addEventListener('focus',updateNtBtnStates);
+// Prevent toolbar buttons from stealing focus from editor
+document.getElementById('notes-toolbar').addEventListener('mousedown',e=>{
+  if(e.target.tagName!=='SELECT') e.preventDefault();
+});
+
+/* ═══════════════════════════════════════════
+   BOOT
+═══════════════════════════════════════════ */
+
+/* ── Confirm dialog ─────────────────────────────────────────────────────── */
+let _confirmCallback=null;
+function showConfirm(title,body,onOk){
+  _confirmCallback=onOk;
+  document.getElementById('confirm-title').textContent=title;
+  document.getElementById('confirm-body').textContent=body;
+  const bg=document.getElementById('confirm-bg');
+  bg.style.display='flex';
+}
+document.getElementById('confirm-cancel').addEventListener('click',()=>{
+  document.getElementById('confirm-bg').style.display='none';
+  _confirmCallback=null;
+});
+document.getElementById('confirm-ok').addEventListener('click',()=>{
+  document.getElementById('confirm-bg').style.display='none';
+  if(_confirmCallback){ _confirmCallback(); _confirmCallback=null; }
+});
+document.getElementById('confirm-bg').addEventListener('click',e=>{
+  if(e.target.id==='confirm-bg'){
+    document.getElementById('confirm-bg').style.display='none';
+    _confirmCallback=null;
+  }
+});
+
+
+/* ── Colour popout logic ────────────────────────────────────────────────────
+   Three popouts: line colour (draw+arrow), player colour (teammate),
+   waypoint colour (waypoint). Click the tool button to open/close.
+   Click outside or pick a colour to close.
+─────────────────────────────────────────────────────────────────────────── */
+(function(){
+  const popouts = {
+    line:     document.getElementById('popout-line'),
+    player:   document.getElementById('popout-player'),
+    waypoint: document.getElementById('popout-waypoint'),
+  };
+  let openPopout = null;
+
+  // Position a popout to the right of a toolbar button
+  function positionPopout(pop, btn){
+    const br = btn.getBoundingClientRect();
+    const pr = pop.getBoundingClientRect();
+    const top = br.top + br.height/2 - pr.height/2;
+    const mobile=btn.dataset.mobTool==="teammate"; const left=mobile?br.left+br.width/2-pr.width/2:br.right+8;
+    pop.style.top  = Math.max(8, Math.min(mobile?br.top-pr.height-10:top, window.innerHeight - pr.height - 8)) + 'px';
+    pop.style.left = Math.max(8,Math.min(left,window.innerWidth-pr.width-8)) + 'px';
+    pop.classList.toggle('mobile-pop',mobile);
+  }
+
+  function openPop(key, btn){
+    if(openPopout === key){
+      closePop(); return;
+    }
+    closePop();
+    openPopout = key;
+    _justOpened = true;
+    const pop = popouts[key];
+    pop.classList.add('open');
+    requestAnimationFrame(()=> positionPopout(pop, btn));
+  }
+
+  function closePop(){
+    if(!openPopout) return;
+    popouts[openPopout].classList.remove('open');
+    openPopout = null;
+  }
+
+  // Wire tool buttons to open their popout
+  // draw & arrow → line colour popout
+  ['draw','arrow'].forEach(tool=>{
+    const btn = document.querySelector(`[data-tool="${tool}"]`);
+    if(btn) btn.addEventListener('click', ()=> openPop('line', btn));
+  });
+  // teammate → player colour popout
+  const tmBtn = document.querySelector('[data-tool="teammate"]');
+  if(tmBtn) tmBtn.addEventListener('click', ()=> {syncRosterSelectors();openPop('player', tmBtn)});
+  const mobileTm=document.querySelector('[data-mob-tool="teammate"]');
+  if(mobileTm)mobileTm.addEventListener('click',()=>{syncRosterSelectors();openPop('player',mobileTm)});
+  // waypoint → waypoint colour popout
+  const wpBtn = document.querySelector('[data-tool="waypoint"]');
+  if(wpBtn) wpBtn.addEventListener('click', ()=> openPop('waypoint', wpBtn));
+
+  // Line colour swatches
+  popouts.line.querySelectorAll('.clr-swatch').forEach(sw=>{
+    sw.addEventListener('click', e=>{
+      e.stopPropagation();
+      popouts.line.querySelectorAll('.clr-swatch').forEach(s=>s.classList.remove('active'));
+      sw.classList.add('active');
+      currentColor = sw.dataset.color;
+      // Sync desktop c-dot active state
+      document.querySelectorAll('.c-dot').forEach(d=>d.classList.remove('active'));
+      const match = document.querySelector(`.c-dot[data-color="${sw.dataset.color}"]`);
+      if(match) match.classList.add('active');
+      closePop();
+    });
+  });
+
+  popouts.player.addEventListener('click',e=>{const b=e.target.closest('[data-roster-id]');if(b){chooseRoster(b.dataset.rosterId);closePop();}});
+  // Waypoint colour swatches
+  popouts.waypoint.querySelectorAll('.clr-swatch').forEach(sw=>{
+    sw.addEventListener('click', e=>{
+      e.stopPropagation();
+      popouts.waypoint.querySelectorAll('.clr-swatch').forEach(s=>s.classList.remove('active'));
+      sw.classList.add('active');
+      currentWaypointColor = sw.dataset.wcolor;
+      // Sync wc-global
+      document.querySelectorAll('.wc-global').forEach(d=>{d.style.borderColor='transparent';d.classList.remove('active');});
+      const match = document.querySelector(`.wc-global[data-wcolor="${sw.dataset.wcolor}"]`);
+      if(match){match.style.borderColor='#fff';match.classList.add('active');}
+      closePop();
+    });
+  });
+
+  // Close on click outside — skip the immediate click that opened the popout
+  let _justOpened = false;
+  document.addEventListener('click', ()=>{
+    if(_justOpened){ _justOpened=false; return; }
+    closePop();
+  });
+  // Prevent popout clicks from propagating to document
+  Object.values(popouts).forEach(p=> p.addEventListener('click', e=> e.stopPropagation()));
+  // Close on Escape
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape') closePop(); });
+  // Reposition on resize
+  window.addEventListener('resize', ()=>{
+    if(openPopout){
+      const btn = openPopout==='line'
+        ? document.querySelector('[data-tool="draw"]')
+        : openPopout==='player'
+        ? document.querySelector(popouts.player.classList.contains('mobile-pop')?'[data-mob-tool="teammate"]':'[data-tool="teammate"]')
+        : document.querySelector('[data-tool="waypoint"]');
+      if(btn) positionPopout(popouts[openPopout], btn);
+    }
+  });
+})();
+
+// Controls key toggle
+(function(){
+  const btn=document.getElementById('controls-toggle');
+  const panel=document.getElementById('controls-panel');
+  if(!btn||!panel) return;
+  btn.addEventListener('click',e=>{ e.stopPropagation(); panel.classList.toggle('open'); });
+  document.addEventListener('click',()=>panel.classList.remove('open'));
+  panel.addEventListener('click',e=>e.stopPropagation());
+})();
+
+resize();
+loadMap(currentMap);
+loadFromURL();
+
+let teamRecord=null, teamRevision=null, teamReadOnly=false, teamLoading=false;
+const teamId=new URLSearchParams(location.search).get('team');
+const teamBtn=document.getElementById('save-team-btn'), teamMobile=document.getElementById('mob-save-team'), teamContext=document.getElementById('team-context');
+async function teamApi(payload,id){
+  const response=await fetch('/api/team'+(id?'?id='+encodeURIComponent(id):''),payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{cache:'no-store'});
+  let result;try{result=await response.json()}catch{throw Error('Team workspace is not reachable')};if(!response.ok)throw Error(result.error||'Team request failed');return result;
+}
+function updateTeamUI(){
+  const attached=!!teamRecord;
+  teamBtn.textContent=attached?'Save to team':'Add to playbook';
+  teamMobile.lastChild.textContent=attached?'Save to team':'Add to playbook';
+  teamBtn.disabled=teamMobile.disabled=teamLoading||teamReadOnly;
+  if(attached){teamContext.textContent='Team diagram';teamContext.style.display='inline-flex';}
+}
+async function loadTeamBoard(id){
+  teamLoading=true;updateTeamUI();
+  try{
+    const res=await teamApi(null,id); if(res.record.kind!=='strategy')throw Error('Not a strategy');
+    if(Array.isArray(res.roster)&&res.roster.length){roster=res.roster;syncRosterSelectors();}
+    teamRecord=res.record;teamRevision=teamRecord.version;teamReadOnly=res.member.role==='substitute';
+    const d=teamRecord.data;
+    const board=d.board||{v:1,name:d.title,map:d.map,notes:'',elements:[],playerCnt:{teammate:1,enemy:1},waypointCnt:1};
+    if(!loadBoardState(board))throw Error('This team board is not compatible');
+    document.getElementById('map-sel').disabled=true;document.getElementById('mob-map').disabled=true;
+    document.getElementById('sname').value=d.title;document.getElementById('mob-sname').value=d.title;
+    showToast(teamReadOnly?'Team diagram loaded — read only':'Team diagram loaded','success');
+  }catch(e){teamReadOnly=true;showToast(e.message,'error')}
+  finally{teamLoading=false;updateTeamUI()}
+}
+async function saveTeamBoard(){
+  if(teamLoading||teamReadOnly)return;
+  const board=getBoardState();board.notes=sanitizeNotesHTML(board.notes);
+  if(!board.name.trim()){showToast('Name your strategy first','error');return;}
+  if(!teamRecord&&!confirm('Add this board to your team playbook as a new draft strategy?'))return;
+  let side='T';
+  if(!teamRecord){side=prompt('Which side? Enter T or CT.','T');if(side===null)return;side=side.trim().toUpperCase();if(!['T','CT'].includes(side)){showToast('Enter T or CT','error');return;}}
+  teamLoading=true;updateTeamUI();
+  try{
+    if(teamRecord){
+      if(board.map!==teamRecord.data.map){throw Error('Use the same map as this strategy.');}
+      const r=await teamApi({action:'board',id:teamRecord.id,version:teamRevision,board});teamRevision=r.version;
+    }else{
+      const r=await teamApi({action:'create',kind:'strategy',data:{title:board.name,map:board.map,side,category:'Other',status:'Draft',description:'Created in Stratboard',board}});
+      teamRecord={id:r.id,data:{map:board.map}};teamRevision=r.version;history.replaceState(null,'',location.pathname+'?team='+encodeURIComponent(r.id));document.getElementById('map-sel').disabled=true;document.getElementById('mob-map').disabled=true;
+    }
+    showToast('Diagram saved to team playbook','success');
+  }catch(e){showToast(e.message,'error')}finally{teamLoading=false;updateTeamUI()}
+}
+teamBtn.onclick=saveTeamBoard;
+teamMobile.onclick=()=>{closeSheet('mob-actions-overlay');saveTeamBoard()};
+syncRosterSelectors();
+if(teamId)loadTeamBoard(teamId);else refreshRoster();
+window.addEventListener('focus',refreshRoster);
+
+
+</script>
+
+</body>
+</html>
