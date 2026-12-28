@@ -17,5 +17,5 @@ fallthrough = true
 [[d1_databases]]
 binding = "DB"
 database_name = "stratboard"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "3014922a-4b2f-41c8-81d6-657a54662db8"
 migrations_dir = "drizzle"
