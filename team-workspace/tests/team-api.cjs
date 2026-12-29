@@ -17,6 +17,14 @@ const get=(id)=>call(team,undefined,id),post=d=>call(team,d),login=async(usernam
  assert.equal((await get())[0],403);assert.equal((await post({action:'accountCreate'}))[0],403);
  let setup=await call(auth,{action:'password',oldPassword:initialPassword,password:'Owner-private-1'});assert.equal(setup[0],200);ownerCookie=setup[2];cookie='';
  owner=true;assert.equal((await get())[1].member.role,'owner');assert.deepEqual((await get())[1].roster.map(r=>r.color),['orange','purple','green','yellow','blue']);
+ let swap=await post({action:"rosterColor",id:"bonk",color:"purple"});assert.equal(swap[0],200);assert.equal(swap[1].swappedWith,"Packy");assert.deepEqual(swap[1].roster.map(r=>r.color),["purple","orange","green","yellow","blue"]);
+ assert.deepEqual((await get())[1].roster.map(r=>r.color),["purple","orange","green","yellow","blue"]);
+ let change=await post({action:"rosterColor",id:"bonk",color:"pink"});assert.equal(change[0],200);assert.equal(change[1].swappedWith,null);assert.equal(change[1].roster[0].color,"pink");assert.equal(change[1].roster[1].color,"orange");assert.equal(new Set(change[1].roster.map(r=>r.color)).size,5);
+ assert.equal((await post({action:"rosterColor",id:"bonk",color:"pink"}))[0],200);
+ assert.equal((await post({action:"rosterColor",id:"bonk",color:"not-a-color"}))[0],400);
+ assert.equal((await post({action:"rosterColor",id:"missing",color:"blue"}))[0],400);
+ const rosterGet=await team.GET(new Request("https://example.test/api/team?roster=1",{headers:{cookie:ownerCookie}}));assert.equal(rosterGet.status,200);assert.equal((await rosterGet.json()).roster.find(r=>r.id==="bonk").color,"pink");
+
  assert.equal((await post({action:'create',kind:'match',data:{title:'Match'}}))[0],400);
  assert.equal((await post({action:'accountCreate',username:'packy',name:'Packy',role:'player',password:'Temporary-pass-1'}))[0],201);
  const account=(await get())[1].access.accounts[0];assert.equal(account.username,'packy');assert.equal(account.password_hash,undefined);
