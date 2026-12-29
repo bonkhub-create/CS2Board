@@ -25,6 +25,10 @@ const get=(id)=>call(team,undefined,id),post=d=>call(team,d),login=async(usernam
  const noteData={title:'Team protocols',blocks:[{id:'one',type:'h1',html:'Defaults'},{id:'two',type:'check',html:'Review demo',done:false}]};
  const noteCreate=await post({action:'create',kind:'teamnote',data:noteData});assert.equal(noteCreate[0],201);
  const noteId=noteCreate[1].id;assert.deepEqual((await get(noteId))[1].record.data,noteData);
+ const richNote={title:'Rich document',blocks:[{id:'toggle',type:'toggleh2',html:'Defaults',extra:'Nested content',collapsed:false},{id:'table',type:'table',html:'',cells:[['Map','Default'],['Mirage','A']]},{id:'db',type:'database',html:'Rounds',view:'board',entries:[{name:'Mid',status:'Ready',date:'2026-12-28',value:'2',notes:'',location:''}]},{id:'cols',type:'columns',html:'',sections:[{title:'CT',html:'Hold'},{title:'T',html:'Execute'}]}]};
+ const rich=await post({action:'create',kind:'teamnote',data:richNote});assert.equal(rich[0],201);assert.deepEqual((await get(rich[1].id))[1].record.data,richNote);
+ assert.equal((await post({action:'create',kind:'teamnote',data:{title:'Invalid table',blocks:[{id:'t',type:'table',html:'',cells:[[123]]}]}}))[0],400);
+
  assert.equal((await post({action:'create',kind:'teamnote',data:{title:'Invalid',blocks:[{id:'bad',type:'unknown',html:'no'}]}}))[0],400);
 
  owner=false;assert.equal((await login('packy','bad'))[0],401);
