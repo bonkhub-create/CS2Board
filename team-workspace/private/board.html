@@ -630,6 +630,7 @@ body{background:var(--bg0);color:var(--text1)}
 <link rel="stylesheet" href="/gothic.css">
 </head>
 <body class="tactical">
+<div id="export-preview" hidden><div id="export-preview-status" role="status">Loading saved strategy…</div><div id="export-preview-controls" hidden><button type="button" class="top-btn" id="export-preview-zoom" aria-pressed="false">Actual size</button><button type="button" class="top-btn" id="export-preview-download">Download PNG</button></div><div id="export-preview-image"></div></div>
 <div id="tooltip"></div>
 <div id="app">
 
@@ -2596,7 +2597,8 @@ function doShare(){
 /* ═══════════════════════════════════════════
    EXPORT PNG
 ═══════════════════════════════════════════ */
-function doExport(){
+function buildExportCanvas(){
+  elements.forEach(syncRosterMarker);
   const stratName=document.getElementById('sname').value||'strat';
   const mapName=(document.querySelector('#map-sel option:checked')||{}).textContent||currentMap;
   const notesHTML=getNotesEditor().innerHTML;
@@ -2814,13 +2816,13 @@ function doExport(){
     layoutNotes(oc,NOTES_W-PAD*2,HEADER_H,true);
   }
 
-  const link=document.createElement('a');
-  link.download=stratName.replace(/\s+/g,'_')+'.png';
-  link.href=offscreen.toDataURL('image/png');
-  link.click();
-  render(); // restore live canvas
-  showToast('PNG exported ✓','success');
+  return offscreen;
 }
+function downloadExport(canvas){
+  const link=document.createElement('a');link.download=(document.getElementById('sname').value||'strat').replace(/\s+/g,'_')+'.png';
+  link.href=canvas.toDataURL('image/png');link.click();
+}
+function doExport(){try{downloadExport(buildExportCanvas());render();showToast('PNG exported ✓','success');}catch(e){showToast('Export failed: '+e.message,'error');}}
 
 // Draw a single element to an arbitrary canvas context (for export)
 function drawElToCtx(c,el,sel,z){
@@ -3468,7 +3470,7 @@ loadMap(currentMap);
 loadFromURL();
 
 let teamRecord=null, teamRevision=null, teamReadOnly=false, teamLoading=false;
-const teamId=new URLSearchParams(location.search).get('team');
+const teamParams=new URLSearchParams(location.search),teamId=teamParams.get("team"),exportPreview=teamParams.get("preview")==="1"&&!!teamId;
 const teamBtn=document.getElementById('save-team-btn'), teamMobile=document.getElementById('mob-save-team'), teamContext=document.getElementById('team-context');
 async function teamApi(payload,id){
   const response=await fetch('/api/team'+(id?'?id='+encodeURIComponent(id):''),payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{cache:'no-store'});
@@ -3486,18 +3488,25 @@ async function loadTeamBoard(id){
   try{
     const res=await teamApi(null,id); if(res.record.kind!=='strategy')throw Error('Not a strategy');
     if(Array.isArray(res.roster)&&res.roster.length){roster=res.roster;syncRosterSelectors();}
-    teamRecord=res.record;teamRevision=teamRecord.version;teamReadOnly=res.member.role==='substitute';
+    teamRecord=res.record;teamRevision=teamRecord.version;teamReadOnly=exportPreview||res.member.role==='substitute';
     const d=teamRecord.data;
     const board=d.board||{v:1,name:d.title,map:d.map,notes:'',elements:[],playerCnt:{teammate:1,enemy:1},waypointCnt:1};
     if(!loadBoardState(board))throw Error('This team board is not compatible');
     document.getElementById('map-sel').disabled=true;document.getElementById('mob-map').disabled=true;
     document.getElementById('sname').value=d.title;document.getElementById('mob-sname').value=d.title;
-    showToast(teamReadOnly?'Team diagram loaded — read only':'Team diagram loaded','success');
-  }catch(e){teamReadOnly=true;showToast(e.message,'error')}
+    if(exportPreview){if(!d.board)throw Error('No tactical diagram saved yet.');await showExportPreview();}else showToast(teamReadOnly?'Team diagram loaded — read only':'Team diagram loaded','success');
+  }catch(e){teamReadOnly=true;if(exportPreview)document.getElementById('export-preview-status').textContent=e.message;else showToast(e.message,'error')}
   finally{teamLoading=false;updateTeamUI()}
 }
+async function showExportPreview(){
+  const status=document.getElementById('export-preview-status'),container=document.getElementById('export-preview-image'),download=document.getElementById('export-preview-download');
+  const limit=Date.now()+12000;
+  while((!mapLoaded||!utilitySprite.complete)&&Date.now()<limit&& !document.getElementById('map-status').textContent.startsWith('Map load failed'))await new Promise(resolve=>setTimeout(resolve,80));
+  const preview=buildExportCanvas();preview.setAttribute('role','img');preview.setAttribute('aria-label','Exported tactical layout, player positions, utility, and strategy notes');
+  container.replaceChildren(preview);status.textContent=mapLoaded?'':'Radar unavailable — showing saved positions and notes.';status.hidden=mapLoaded;document.getElementById('export-preview-controls').hidden=false;const zoom=document.getElementById('export-preview-zoom');zoom.onclick=()=>{const actual=container.classList.toggle('actual-size');zoom.textContent=actual?'Fit to view':'Actual size';zoom.setAttribute('aria-pressed',String(actual));};download.onclick=()=>{try{downloadExport(preview)}catch(e){status.hidden=false;status.textContent='Download failed: '+e.message}};
+}
 async function saveTeamBoard(){
-  if(teamLoading||teamReadOnly)return;
+  if(teamLoading||teamReadOnly||exportPreview)return;
   const board=getBoardState();board.notes=sanitizeNotesHTML(board.notes);
   if(!board.name.trim()){showToast('Name your strategy first','error');return;}
   if(!teamRecord&&!confirm('Add this board to your team playbook as a new draft strategy?'))return;
@@ -3518,8 +3527,9 @@ async function saveTeamBoard(){
 teamBtn.onclick=saveTeamBoard;
 teamMobile.onclick=()=>{closeSheet('mob-actions-overlay');saveTeamBoard()};
 syncRosterSelectors();
+if(exportPreview){document.body.classList.add('export-preview-mode');if(teamParams.get('embed')==='1')document.body.classList.add('export-embedded');document.getElementById('export-preview').hidden=false;}
 if(teamId)loadTeamBoard(teamId);else refreshRoster();
-window.addEventListener('focus',refreshRoster);
+if(!exportPreview)window.addEventListener('focus',refreshRoster);
 
 
 </script>
