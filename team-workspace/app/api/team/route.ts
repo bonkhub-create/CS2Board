@@ -24,7 +24,9 @@ async function loadRoster(){
   ]);
   return (await db.prepare("SELECT * FROM roster_players ORDER BY position").all()).results;
 }
-function unpack(row:any){return {...row,data:JSON.parse(row.data)}}
+const strategyStages=["For Review","Ready to Test","Match Ready"];
+const strategyStage=(s:any)=>strategyStages.includes(s)?s:strategyStages[0];
+function unpack(row:any){const data=JSON.parse(row.data);if(row.kind==="strategy")data.status=strategyStage(data.status);return {...row,data}}
 export async function GET(request:Request){
   try{
     const member=await getTeamMember(request);if(!member)return json({error:"Sign in to access the workspace."},401);if(member.must_change)return json({error:"Change your temporary password first."},403);
@@ -143,9 +145,9 @@ export async function POST(request:Request){
       if(["strategy","utility"].includes(body.kind)&&(!mapKeys.includes(body.data.map)||!["T","CT"].includes(body.data.side)))return json({error:"Choose a valid map and side"},400);
       if(body.kind==="strategy"&&body.data.board&&!validBoard(body.data.board,body.data.map))return json({error:"Invalid or mismatched board"},400);
       if(!admin&&["announcement"].includes(body.kind))return json({error:"Coach or owner access required"},403);
-      const data={...body.data};if(body.kind==="strategy"&&!admin&&data.status==="Match-ready")data.status="Testing";
+      const data={...body.data};if(body.kind==="strategy")data.status="For Review";
       const id=crypto.randomUUID(),now=Date.now();
-      await db.prepare("INSERT INTO records (id,kind,data,author,updated_by,created,updated,version) VALUES (?,?,?,?,?,?,?,1)").bind(id,body.kind,JSON.stringify(data),member.id,member.id,now,now).run();return json({ok:true,id,version:1},201);
+      await db.prepare("INSERT INTO records (id,kind,data,author,updated_by,created,updated,version) VALUES (?,?,?,?,?,?,?,1)").bind(id,body.kind,JSON.stringify(data),member.id,member.id,now,now).run();return json({ok:true,id,version:1,status:data.status},201);
     }
     const row=await db.prepare("SELECT * FROM records WHERE id=?").bind(String(body.id||"")).first<any>();
     if(!row||row.kind==="match")return json({error:"Entry not found"},404);
@@ -153,24 +155,30 @@ export async function POST(request:Request){
       if(!admin&&row.author!==member.id)return json({error:"Only the author or staff can delete this entry"},403);
       await db.batch([db.prepare("DELETE FROM comments WHERE record_id=?").bind(row.id),db.prepare("DELETE FROM records WHERE id=?").bind(row.id)]);return json({ok:true});
     }
-    if(body.action!=="update"&&body.action!=="board")return json({error:"Unknown action"},400);
+    if(!["update","board","strategyStatus"].includes(body.action))return json({error:"Unknown action"},400);
     if(!admin&&["announcement"].includes(row.kind))return json({error:"Coach or owner access required"},403);
     if(row.version!==body.version)return json({error:"Someone updated this entry. Reload before editing to avoid overwriting their changes."},409);
     let data:any=JSON.parse(row.data);
-    if(body.action==="board"){
+    if(body.action==="strategyStatus"){
+      if(row.kind!=="strategy")return json({error:"Not a strategy"},400);
+      if(!admin)return json({error:"Only coaches or the owner can move strategies between stages."},403);
+      const before=strategyStage(data.status),next=body.status;
+      if(!strategyStages.includes(next)||before===next||(before==="For Review"&&next==="Match Ready"))return json({error:"Invalid stage transition"},400);
+      data={...data,status:next};
+    }else if(body.action==="board"){
       if(row.kind!=="strategy"||!validBoard(body.board,data.map))return json({error:"Invalid board data"},400);
       data={...data,board:body.board};
-      if(!admin&&data.status==="Match-ready")data.status="Testing";
+      data.status=admin?strategyStage(data.status):"For Review";
     }else{
       if(!validData(body.data)||(row.kind==="teamnote"&&!validNote(body.data)))return json({error:"Invalid entry"},400);
       const before=data;data={...body.data,board:before.board};
       if(["strategy","utility"].includes(row.kind)&&(!mapKeys.includes(data.map)||!["T","CT"].includes(data.side)))return json({error:"Choose a valid map and side"},400);
       if(row.kind==="strategy"&&before.board&&before.map!==data.map)return json({error:"This entry has a saved board. Duplicate it or create a fresh strategy for a different map."},400);
-      if(row.kind==="strategy"&&!admin&&data.status==="Match-ready"){if(before.status!=="Match-ready")return json({error:"Only coaches or the owner can approve a strategy."},403);data.status="Testing";}
+      if(row.kind==="strategy")data.status=admin?strategyStage(before.status):"For Review";
     }
     if(!validData(data))return json({error:"Entry too large"},400);
     const result=await db.prepare("UPDATE records SET data=?,updated_by=?,updated=?,version=version+1 WHERE id=? AND version=?").bind(JSON.stringify(data),member.id,Date.now(),row.id,row.version).run();
     if(!result.meta.changes)return json({error:"Entry was updated elsewhere. Reload first."},409);
-    return json({ok:true,id:row.id,version:row.version+1});
+    return json({ok:true,id:row.id,version:row.version+1,status:data.status});
   }catch(e){console.error(e);return json({error:"Unable to save. Please try again."},500)}
 }
