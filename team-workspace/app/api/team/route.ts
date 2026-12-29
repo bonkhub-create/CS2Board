@@ -42,6 +42,17 @@ export async function POST(request:Request){
     const member=await getTeamMember(request);if(!member)return json({error:"Sign in required"},401);if(member.must_change)return json({error:"Change your temporary password first."},403);
     const db=env.DB!, body=await request.json() as any;
     const admin=member.role==="owner"||member.role==="coach";
+    if(body.action==="noteOrder"){
+      if(member.role!=="owner")return json({error:"Owner access required"},403);
+      const ids=body.ids;
+      if(!Array.isArray(ids)||ids.length>2000||ids.some((id:any)=>typeof id!=="string"||id.length>64)||new Set(ids).size!==ids.length)return json({error:"Invalid document order"},400);
+      const rows=(await db.prepare("SELECT id FROM records WHERE kind='teamnote'").all()).results;
+      if(rows.length!==ids.length||rows.some((r:any)=>!ids.includes(r.id)))return json({error:"Document list changed. Refresh and try again."},409);
+      const order=JSON.stringify(ids);
+      // Keep document content, edit versions, and update timestamps untouched.
+      await db.prepare("UPDATE records SET note_position=(SELECT CAST(key AS INTEGER) FROM json_each(?) WHERE value=records.id) WHERE kind='teamnote' AND id IN (SELECT value FROM json_each(?))").bind(order,order).run();
+      return json({ok:true});
+    }
     if(body.action==="rosterColor"){
       if(member.role!=="owner")return json({error:"Owner access required"},403);
       const roster=await loadRoster();
