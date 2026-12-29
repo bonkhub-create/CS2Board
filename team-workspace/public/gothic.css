@@ -315,3 +315,18 @@ body.tactical.export-preview-mode{height:auto;min-height:100vh;overflow:auto;bac
 .tactical #controls-key:focus-within #controls-panel,.tactical #controls-panel.open{display:block}
 .tactical #map-status:not(:empty){color:#baa69d}
 @media(max-width:768px){.tactical #controls-key{top:7px;right:7px}}
+
+/* Document order: unobtrusive grip, insertion indicator and keyboard/touch alternatives. */
+.workspace .note-page-row{position:relative;display:flex;align-items:center;gap:2px;min-width:0;border-radius:4px}
+.workspace .note-page-row .note-page{min-width:0;flex:1}
+.workspace .note-page-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.workspace .note-page-grip{color:#a58b90;opacity:.6;margin-left:auto;cursor:grab;font-size:15px}
+.workspace .note-page-row:hover .note-page-grip,.workspace .note-page-row:focus-within .note-page-grip{opacity:1}
+.workspace .note-page-row.dragging{opacity:.45}
+.workspace .note-page-row.drop-before::before,.workspace .note-page-row.drop-after::after{content:"";position:absolute;left:0;right:0;height:2px;background:#d5ab76;z-index:2;border-radius:2px;pointer-events:none}
+.workspace .note-page-row.drop-before::before{top:-2px}.workspace .note-page-row.drop-after::after{bottom:-2px}
+.workspace .note-order-arrows{display:flex;gap:0;position:absolute;right:4px;top:50%;transform:translateY(-50%);background:#291e27;border:1px solid #634751;border-radius:4px;opacity:0;pointer-events:none}
+.workspace .note-page-row:focus-within .note-order-arrows,.workspace .note-order-arrows:focus-within{opacity:1;pointer-events:auto}
+.workspace .note-order-arrows button{display:grid;place-items:center;width:22px;height:24px;padding:0;margin:0;border:0;background:none;color:#d3ac7c;font-size:14px}
+.workspace .note-order-arrows button:disabled{opacity:.3}
+@media(pointer:coarse){.workspace .note-order-arrows{position:static;transform:none;opacity:1;pointer-events:auto}.workspace .note-page-grip{display:none}}
