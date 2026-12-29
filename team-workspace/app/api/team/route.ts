@@ -3,7 +3,8 @@ import { getTeamMember, usernameOf, validUsername, validPassword, credentials, s
 export const dynamic = "force-dynamic";
 const kinds = ["strategy","teamnote","utility","practice","review","announcement"];
 const noteBlockTypes=["paragraph","h1","h2","h3","h4","bullet","number","check","quote","callout","code","divider","toggle","toggleh1","toggleh2","toggleh3","toggleh4","pageLink","table","image","video","audio","fileLink","bookmark","embed","database","chart","toc","equation","button","breadcrumb","tabs","columns","mermaid","synced","linkedDatabase","form"];
-const validNote=(d:any)=>Array.isArray(d.blocks)&&d.blocks.length<=250&&d.blocks.every((b:any)=>b&&typeof b.id==="string"&&b.id.length<=64&&noteBlockTypes.includes(b.type)&&typeof b.html==="string"&&b.html.length<=100000&&(b.done===undefined||typeof b.done==="boolean")&&(b.cells===undefined||(Array.isArray(b.cells)&&b.cells.length<=100&&b.cells.every((r:any)=>Array.isArray(r)&&r.length<=12&&r.every((c:any)=>typeof c==="string"&&c.length<=10000))))&&(b.entries===undefined||(Array.isArray(b.entries)&&b.entries.length<=100&&b.entries.every((e:any)=>e&&typeof e==="object"&&["name","status","date","value","notes","location"].every(k=>typeof e[k]==="string"&&e[k].length<=10000))))&&(b.sections===undefined||(Array.isArray(b.sections)&&b.sections.length<=5&&b.sections.every((x:any)=>x&&typeof x.title==="string"&&typeof x.html==="string"&&x.html.length<=100000))))&&new TextEncoder().encode(JSON.stringify(d)).length<=600000;
+const validNote=(d:any)=>Array.isArray(d.blocks)&&d.blocks.length<=250&&d.blocks.every((b:any)=>b&&typeof b.id==="string"&&b.id.length<=64&&noteBlockTypes.includes(b.type)&&typeof b.html==="string"&&b.html.length<=100000&&(b.done===undefined||typeof b.done==="boolean")&&(b.imageId===undefined||noteImageId(b.imageId))&&(b.cells===undefined||(Array.isArray(b.cells)&&b.cells.length<=100&&b.cells.every((r:any)=>Array.isArray(r)&&r.length<=12&&r.every((c:any)=>typeof c==="string"&&c.length<=10000))))&&(b.entries===undefined||(Array.isArray(b.entries)&&b.entries.length<=100&&b.entries.every((e:any)=>e&&typeof e==="object"&&["name","status","date","value","notes","location"].every(k=>typeof e[k]==="string"&&e[k].length<=10000))))&&(b.sections===undefined||(Array.isArray(b.sections)&&b.sections.length<=5&&b.sections.every((x:any)=>x&&typeof x.title==="string"&&typeof x.html==="string"&&x.html.length<=100000))))&&new TextEncoder().encode(JSON.stringify(d)).length<=600000;
+const noteImageId=(id:any)=>typeof id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 const roles = ["coach","player","substitute"];
 const mapKeys = ["de_mirage","de_inferno","de_dust2","de_nuke","de_overpass","de_anubis","de_ancient","de_vertigo","de_train","de_cache"];
 const validBoard=(b:any,map:string)=>b && b.v===1 && Array.isArray(b.elements) && b.map===map && JSON.stringify(b).length<=750000;
@@ -26,6 +27,13 @@ export async function GET(request:Request){
   try{
     const member=await getTeamMember(request);if(!member)return json({error:"Sign in to access the workspace."},401);if(member.must_change)return json({error:"Change your temporary password first."},403);
     const db=env.DB!, url=new URL(request.url), id=url.searchParams.get("id");
+    if(url.searchParams.has("image")){
+      const imageId=url.searchParams.get("image");if(!noteImageId(imageId))return json({error:"Image not found"},404);
+      const image=await db.prepare("SELECT content_type,encoded FROM note_images WHERE id=?").bind(imageId).first<any>();
+      if(!image)return json({error:"Image not found"},404);
+      const bytes=Uint8Array.from(atob(image.encoded),c=>c.charCodeAt(0));
+      return new Response(bytes,{headers:{"Content-Type":image.content_type,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Cross-Origin-Resource-Policy":"same-origin"}});
+    }
     const roster=await loadRoster();
     if(url.searchParams.has("roster"))return json({member,roster});
     if(id){const row=await db.prepare("SELECT * FROM records WHERE id=?").bind(id).first();if(!row||row.kind==="match")return json({error:"Entry not found"},404);return json({member,record:unpack(row),roster});}
@@ -42,6 +50,19 @@ export async function POST(request:Request){
     const member=await getTeamMember(request);if(!member)return json({error:"Sign in required"},401);if(member.must_change)return json({error:"Change your temporary password first."},403);
     const db=env.DB!, body=await request.json() as any;
     const admin=member.role==="owner"||member.role==="coach";
+    if(body.action==="noteImageUpload"){
+      if(member.role==="substitute")return json({error:"Substitutes have read-only access."},403);
+      const mime=body.mime,data=body.base64;
+      // Only raster screenshots, with a bounded payload and signature check.
+      if(!["image/png","image/jpeg","image/webp"].includes(mime)||typeof data!=="string"||!data.length||data.length>1000000||! /^[A-Za-z0-9+/]+={0,2}$/.test(data)||data.length%4)return json({error:"Invalid image or image too large"},400);
+      if(!noteImageId(body.noteId)||!await db.prepare("SELECT id FROM records WHERE id=? AND kind='teamnote'").bind(body.noteId).first())return json({error:"Document not found"},404);
+      let bytes:string;try{bytes=atob(data)}catch{return json({error:"Invalid image"},400)}
+      const signature=mime==="image/png"?bytes.startsWith("\x89PNG\r\n\x1a\n"):mime==="image/jpeg"?bytes.startsWith("\xff\xd8\xff"):bytes.startsWith("RIFF")&&bytes.slice(8,12)==="WEBP";
+      if(!signature||bytes.length<16||bytes.length>750000)return json({error:"Invalid image or image too large"},400);
+      const id=crypto.randomUUID();
+      await db.prepare("INSERT INTO note_images (id,content_type,encoded,created_by,created) VALUES (?,?,?,?,?)").bind(id,mime,data,member.id,Date.now()).run();
+      return json({ok:true,id},201);
+    }
     if(body.action==="noteOrder"){
       if(member.role!=="owner")return json({error:"Owner access required"},403);
       const ids=body.ids;
