@@ -3,7 +3,7 @@
 const noteTypes={paragraph:"Text",h1:"Heading 1",h2:"Heading 2",h3:"Heading 3",bullet:"Bulleted list",number:"Numbered list",check:"To-do list",quote:"Quote",callout:"Callout",code:"Code",divider:"Divider",h4:"Heading 4",toggle:"Toggle list",toggleh1:"Toggle heading 1",toggleh2:"Toggle heading 2",toggleh3:"Toggle heading 3",toggleh4:"Toggle heading 4",pageLink:"Link to page",table:"Table",image:"Image",video:"Video",audio:"Audio",fileLink:"File link",bookmark:"Web bookmark",embed:"Embed link",database:"Database",chart:"Chart",toc:"Table of contents",equation:"Block equation",button:"Link button",breadcrumb:"Breadcrumb",tabs:"Tabs",columns:"Columns",mermaid:"Mermaid source",synced:"Linked page excerpt",linkedDatabase:"Linked database",form:"Entry form"};
 let noteId=null,noteVersion=0,noteDraft=null,noteDirty=false,noteSaving=false,noteTimer=null,noteSearch="",noteConflict=false,noteSelection=null,noteEpoch=0;
 const noteWritable=()=>state.member&&state.member.role!=="substitute";
-const noteRecords=()=>state.records.filter(r=>r.kind==="teamnote").sort((a,b)=>b.updated-a.updated);
+const noteRecords=()=>state.records.filter(r=>r.kind==="teamnote").sort((a,b)=>(a.note_position??Number.MAX_SAFE_INTEGER)-(b.note_position??Number.MAX_SAFE_INTEGER)||(a.created||0)-(b.created||0)||a.id.localeCompare(b.id));
 function makeNoteBlock(type="paragraph"){return {id:crypto.randomUUID(),type,html:"",done:false}}
 function cleanNoteHtml(html){
  const template=document.createElement("template");template.innerHTML=String(html||"");
@@ -53,11 +53,32 @@ async function createTeamNote(copy=false){
  if(!leaveTeamNotes())return;
  try{const result=await request({action:"create",kind:"teamnote",data});await refresh(false);selectNote(result.id);document.getElementById("noteTitle")?.focus();document.getElementById("noteTitle")?.select();toast("Page created");}catch(e){toast(e.message,true)}
 }
+let noteOrderSaving=false,noteDragId=null;
+const canOrderNotes=()=>state.member?.role==="owner"&&!noteSearch.trim()&&!noteOrderSaving;
+function clearNoteDropMarks(){document.querySelectorAll(".note-page-row").forEach(row=>row.classList.remove("drop-before","drop-after","dragging"))}
 function updateNoteList(){
- const list=document.getElementById("notePageList");if(!list)return;
- const q=noteSearch.trim().toLowerCase(),rows=noteRecords().filter(r=>!q||r.data.title.toLowerCase().includes(q)||(r.data.blocks||[]).some(b=>notePlain(b.html).toLowerCase().includes(q)));
- list.innerHTML=rows.length?rows.map(r=>'<button class="note-page '+(r.id===noteId?"selected":"")+'" data-note-id="'+esc(r.id)+'"><span>▧</span><span>'+esc(r.data.title)+'</span></button>').join(""):'<p class="muted">No pages found.</p>';
- list.querySelectorAll("[data-note-id]").forEach(b=>b.onclick=()=>selectNote(b.dataset.noteId));
+ const list=document.getElementById("notePageList");if(!list||noteDragId)return;
+ const q=noteSearch.trim().toLowerCase(),rows=noteRecords().filter(r=>!q||r.data.title.toLowerCase().includes(q)||(r.data.blocks||[]).some(b=>notePlain(b.html).toLowerCase().includes(q))),order=canOrderNotes()&&rows.length>1;
+ list.innerHTML=rows.length?rows.map((r,i)=>'<div class="note-page-row" '+(order?'draggable="true" data-order-id="'+esc(r.id)+'"':'')+'><button class="note-page '+(r.id===noteId?"selected":"")+'" data-note-id="'+esc(r.id)+'" '+(order?'title="Drag to reorder, or use Alt + Up / Down"':'')+'><span>▧</span><span class="note-page-name">'+esc(r.data.title)+'</span>'+(order?'<span class="note-page-grip" aria-hidden="true">⠿</span>':'')+'</button>'+(order?'<div class="note-order-arrows"><button type="button" data-note-step="-1" aria-label="Move '+esc(r.data.title)+' up" '+(i===0?"disabled":"")+' title="Move up">↑</button><button type="button" data-note-step="1" aria-label="Move '+esc(r.data.title)+' down" '+(i===rows.length-1?"disabled":"")+' title="Move down">↓</button></div>':'')+'</div>').join(""):'<p class="muted">No pages found.</p>';
+ list.querySelectorAll("[data-note-id]").forEach(b=>{b.onclick=()=>{if(!noteDragId)selectNote(b.dataset.noteId)};b.onkeydown=e=>{if(order&&e.altKey&&(e.key==="ArrowUp"||e.key==="ArrowDown")){e.preventDefault();moveNoteBy(b.dataset.noteId,e.key==="ArrowUp"?-1:1,true)}}});
+ list.querySelectorAll("[data-order-id]").forEach(row=>{
+  const id=row.dataset.orderId;
+  row.querySelectorAll("[data-note-step]").forEach(btn=>btn.onclick=()=>moveNoteBy(id,Number(btn.dataset.noteStep),true));
+  row.ondragstart=e=>{if(!canOrderNotes()){e.preventDefault();return}noteDragId=id;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",id);row.classList.add("dragging")};
+  row.ondragover=e=>{if(!noteDragId||noteDragId===id)return;e.preventDefault();e.dataTransfer.dropEffect="move";clearNoteDropMarks();const rect=row.getBoundingClientRect();row.classList.add(e.clientY<rect.top+rect.height/2?"drop-before":"drop-after")};
+  row.ondragleave=e=>{if(!row.contains(e.relatedTarget))row.classList.remove("drop-before","drop-after")};
+  row.ondrop=e=>{if(!noteDragId)return;e.preventDefault();const from=noteDragId;noteDragId=null;clearNoteDropMarks();if(from===id){updateNoteList();return}const ids=noteRecords().map(r=>r.id).filter(x=>x!==from);const rect=row.getBoundingClientRect();ids.splice(ids.indexOf(id)+(e.clientY>=rect.top+rect.height/2?1:0),0,from);persistNoteOrder(ids)};
+  row.ondragend=()=>{noteDragId=null;clearNoteDropMarks();updateNoteList()};
+ });
+}
+function moveNoteBy(id,step,focus=false){if(!canOrderNotes())return;const ids=noteRecords().map(r=>r.id),i=ids.indexOf(id),j=i+step;if(i<0||j<0||j>=ids.length)return;[ids[i],ids[j]]=[ids[j],ids[i]];persistNoteOrder(ids,focus?id:null)}
+async function persistNoteOrder(ids,focusId=null){
+ if(!canOrderNotes())return;
+ const previous=new Map(noteRecords().map(r=>[r.id,r.note_position]));if(ids.every((id,i)=>noteRecords()[i]?.id===id))return;
+ noteOrderSaving=true;ids.forEach((id,i)=>{const r=state.records.find(x=>x.id===id);if(r)r.note_position=i});updateNoteList();
+ try{await request({action:"noteOrder",ids});toast("Document order saved");}
+ catch(e){state.records.forEach(r=>{if(previous.has(r.id))r.note_position=previous.get(r.id)});toast(e.message,true)}
+ finally{noteOrderSaving=false;updateNoteList();if(focusId)document.querySelector('[data-note-id="'+CSS.escape(focusId)+'"]')?.focus()}
 }
 function formatNote(command){
  if(!noteSelection?.edit.isConnected||!noteWritable())return;
