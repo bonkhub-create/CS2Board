@@ -194,7 +194,8 @@ for(const view of noteCharts)noteCmd("Charts",view[0].toUpperCase()+view.slice(1
 for(const [type,icon] of Object.entries({toc:"≡",equation:"∑",button:"↗",breadcrumb:"›",tabs:"▣",synced:"↔",toggleh1:"▸H1",toggleh2:"▸H2",toggleh3:"▸H3",toggleh4:"▸H4",mermaid:"◇"}))noteCmd("Advanced",noteTypes[type],type,icon);
 for(let i=2;i<=5;i++)noteCmd("Layout",i+" columns","columns","▥",{count:i});
 for(const [label,type,icon] of [["Mention a person","mentionPerson","@"],["Mention a page","mentionPage","@"],["Date","date","◷"],["Emoji","emoji","☺"],["Inline equation","inlineEquation","∑"]])noteCmd("Inline",label,type,icon);
-for(const color of Object.keys(noteColors)){noteCmd("Text color",color[0].toUpperCase()+color.slice(1)+" text","color","A",{color});noteCmd("Background color",color[0].toUpperCase()+color.slice(1)+" background","bg","■",{color})}
+for(const color of Object.keys(noteColors))noteCmd("Text color",color[0].toUpperCase()+color.slice(1)+" text","color","A",{color});
+for(const color of Object.keys(noteBackgrounds))noteCmd("Background color",color[0].toUpperCase()+color.slice(1)+" background","bg","■",{color});
 function dismissNoteMenu(){document.getElementById("noteSlashMenu")?.remove();noteMenu=null}
 function detectNoteSlash(b,edit){
  const s=getSelection();if(!s.rangeCount||!s.isCollapsed||s.anchorNode?.nodeType!==3||!edit.contains(s.anchorNode)){if(noteMenu?.mode==="slash")dismissNoteMenu();return}
