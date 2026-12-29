@@ -28,6 +28,13 @@ const get=(id)=>call(team,undefined,id),post=d=>call(team,d),login=async(usernam
  const richNote={title:'Rich document',blocks:[{id:'toggle',type:'toggleh2',html:'Defaults',extra:'Nested content',collapsed:false},{id:'table',type:'table',html:'',cells:[['Map','Default'],['Mirage','A']]},{id:'db',type:'database',html:'Rounds',view:'board',entries:[{name:'Mid',status:'Ready',date:'2026-12-28',value:'2',notes:'',location:''}]},{id:'cols',type:'columns',html:'',sections:[{title:'CT',html:'Hold'},{title:'T',html:'Execute'}]}]};
  const rich=await post({action:'create',kind:'teamnote',data:richNote});assert.equal(rich[0],201);assert.deepEqual((await get(rich[1].id))[1].record.data,richNote);
  assert.equal((await post({action:'create',kind:'teamnote',data:{title:'Invalid table',blocks:[{id:'t',type:'table',html:'',cells:[[123]]}]}}))[0],400);
+ const noteIds=[rich[1].id,noteId];
+ assert.equal((await post({action:'noteOrder',ids:noteIds}))[0],200);
+ const ordered=(await get())[1].records.filter(r=>r.kind==='teamnote').sort((a,b)=>a.note_position-b.note_position);assert.deepEqual(ordered.map(r=>r.id),noteIds);assert.equal(ordered[0].version,1);assert.equal(ordered[1].version,1);
+ assert.equal((await post({action:'noteOrder',ids:[noteId,noteId]}))[0],400);
+ assert.equal((await post({action:'noteOrder',ids:[noteId]}))[0],409);
+ assert.equal((await post({action:'noteOrder',ids:[noteId,created.id]}))[0],409);
+
 
  assert.equal((await post({action:'create',kind:'teamnote',data:{title:'Invalid',blocks:[{id:'bad',type:'unknown',html:'no'}]}}))[0],400);
 
@@ -37,6 +44,7 @@ const get=(id)=>call(team,undefined,id),post=d=>call(team,d),login=async(usernam
  let old=cookie;let ch=await call(auth,{action:'password',oldPassword:'Temporary-pass-1',password:'Private-pass-2'});assert.equal(ch[0],200);cookie=ch[2];assert.equal((await get())[0],200);assert.equal((await get())[1].access,undefined);
  cookie=old;assert.equal((await get())[0],401);cookie=ch[2];
  assert.equal((await post({action:'rosterColor',id:'bonk',color:'pink'}))[0],403);
+ assert.equal((await post({action:'noteOrder',ids:[noteId,rich[1].id]}))[0],403);
  const noteBefore=(await get(noteId))[1].record;
  const noteChanged={...noteData,blocks:[{...noteData.blocks[0],html:'<b>Updated protocols</b>'},noteData.blocks[1]]};
  assert.equal((await post({action:'update',id:noteId,version:noteBefore.version,data:noteChanged}))[0],200);
