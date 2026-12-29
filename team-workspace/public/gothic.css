@@ -171,3 +171,15 @@ body.tactical{
 .tactical .roster-choice.active,.tactical .roster-choice:hover{background:#3a232d;border-color:#9a6b53}
 .tactical #popout-player.mobile-pop:before,.tactical #popout-player.mobile-pop:after{display:none}
 .tactical #mob-player-colors{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+
+/* Team navigation and board tool refinements. */
+.workspace .practice-server-link .external-arrow{margin-left:auto;color:#d4b17f;font-size:16px;line-height:1}
+.workspace .quick-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:760px){.workspace .quick-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tactical #toolpanel .board-home{height:42px;min-height:42px;width:100%;padding:0;gap:0;overflow:hidden;flex-shrink:0;margin-bottom:6px}
+.tactical #toolpanel .board-home .tb-icon{font-size:20px}
+.tactical #toolpanel .board-home .tb-label{font-size:14px;color:inherit;font-weight:800}
+.tactical #toolpanel:hover .board-home{gap:8px;padding:0 8px}
+@media(min-width:1150px){.tactical #toolpanel .board-home{gap:9px;padding:0 8px}}
+.tactical #popout-player{z-index:1000;transform:none;max-height:calc(100dvh - 16px);overflow-y:auto}
+.tactical #popout-player.open{transform:none}
