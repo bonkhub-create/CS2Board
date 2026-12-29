@@ -36,7 +36,7 @@ function leaveTeamNotes(){
  dismissNoteMenu();clearTimeout(noteTimer);noteId=null;noteDraft=null;noteDirty=false;noteConflict=false;noteSelection=null;resetNoteHistory();return true;
 }
 function noteStatus(msg){const el=document.getElementById("noteStatus");if(el)el.textContent=msg;}
-function resetNoteHistory(){noteUndo=[];noteRedo=[];noteHistoryId=noteId;noteHistoryPresent=noteDraft?JSON.stringify(noteDraft):"";noteHistoryGroup="";noteHistoryTime=0;noteSelectedBlock=null;updateNoteHistoryButtons()}
+function resetNoteHistory(){noteUndo=[];noteRedo=[];noteHistoryId=noteId;noteHistoryPresent=noteDraft?JSON.stringify(noteDraft):"";noteHistoryGroup="";noteHistoryTime=0;noteSelectedBlock=null;noteRevealBlock=null;noteRevealSection=null;updateNoteHistoryButtons()}
 function updateNoteHistoryButtons(){const undo=document.getElementById("noteUndo"),redo=document.getElementById("noteRedo");if(undo)undo.disabled=!!noteUploads||!noteUndo.length;if(redo)redo.disabled=!!noteUploads||!noteRedo.length}
 function trimNoteHistory(stack){let bytes=0;for(let i=stack.length-1;i>=0;i--){bytes+=stack[i].length*2;if(bytes>10000000||stack.length-i>80){stack.splice(0,i+1);break}}}
 function recordNoteHistory(group=""){
@@ -53,7 +53,7 @@ function noteHistoryStep(redo=false){
  noteRestoring=true;markNoteDirty();noteRestoring=false;
  const title=document.getElementById("noteTitle");if(title)title.value=noteDraft.title;const crumb=document.querySelector(".note-crumb");if(crumb)crumb.textContent="Team pages / "+noteDraft.title;renderNoteBlocks();updateNoteHistoryButtons();if(titleFocused)title?.focus();else if(active&&noteBlock(active))noteFocus(active);else if(noteDraft.blocks.length)noteFocus(noteDraft.blocks[Math.min(index,noteDraft.blocks.length-1)].id);
 }
-function markNoteDirty(group=""){if(!noteWritable()||!noteDraft)return;if(!noteRestoring)recordNoteHistory(typeof group==="string"?group:"");noteDirty=true;noteEpoch++;noteStatus(noteConflict?"Conflict — copy or reload before editing again":"Unsaved changes");clearTimeout(noteTimer);if(!noteConflict)noteTimer=setTimeout(()=>saveTeamNote(),850)}
+function markNoteDirty(group=""){if(!noteWritable()||!noteDraft)return;if(!noteRestoring)recordNoteHistory(typeof group==="string"?group:"");noteDirty=true;noteEpoch++;noteStatus(noteConflict?"Conflict — copy or reload before editing again":"Unsaved changes");clearTimeout(noteTimer);if(!noteConflict)noteTimer=setTimeout(()=>saveTeamNote(),850);if(noteSearch.trim())updateNoteList()}
 async function saveTeamNote(){
  if(!noteWritable()||!noteDraft||!noteId||!noteDirty||noteSaving||noteConflict)return;
  clearTimeout(noteTimer);const id=noteId,version=noteVersion,epoch=noteEpoch;
@@ -77,11 +77,54 @@ async function createTeamNote(copy=false){
 let noteOrderSaving=false,noteDragId=null;
 const canOrderNotes=()=>state.member?.role==="owner"&&!noteSearch.trim()&&!noteOrderSaving;
 function clearNoteDropMarks(){document.querySelectorAll(".note-page-row").forEach(row=>row.classList.remove("drop-before","drop-after","dragging"))}
+let noteRevealBlock=null,noteRevealSection=null;
+const noteSearchNormalize=v=>String(v??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/\s+/g," ").trim();
+function noteSearchHtml(html){
+ if(!html)return "";
+ const t=document.createElement("template");t.innerHTML=cleanNoteHtml(html);
+ t.content.querySelectorAll("br").forEach(e=>e.replaceWith(" "));
+ t.content.querySelectorAll("div,p,li,ul,ol").forEach(e=>e.append(" "));
+ return (t.content.textContent||"").replace(/\s+/g," ").trim();
+}
+function noteBlockSearchParts(b){
+ const parts=[noteSearchHtml(b.html),noteSearchHtml(b.extra),b.url||""];
+ if(Array.isArray(b.cells))for(const row of b.cells)parts.push(...row.map(String));
+ if(Array.isArray(b.entries))for(const entry of b.entries)for(const key of ["name","status","date","value","notes","location"])parts.push(String(entry[key]??""));
+ if(Array.isArray(b.sections))for(const section of b.sections)parts.push(String(section.title||""),noteSearchHtml(section.html));
+ if(b.targetPage){const target=noteRecords().find(r=>r.id===b.targetPage);if(target)parts.push(target.data.title)}
+ return parts.filter(Boolean);
+}
+function noteSearchMatch(r,terms){
+ const data=r.id===noteId&&noteDraft?noteDraft:r.data,title=String(data.title||""),blocks=(data.blocks||[]).map(b=>({b,parts:noteBlockSearchParts(b)}));
+ const titleText=noteSearchNormalize(title),allText=noteSearchNormalize([title,...blocks.flatMap(x=>x.parts)].join(" "));
+ if(!terms.every(term=>allText.includes(term)))return null;
+ const score=str=>terms.filter(term=>noteSearchNormalize(str).includes(term)).length;
+ const titleScore=score(title),best=blocks.map(x=>({...x,score:score(x.parts.join(" "))})).sort((a,b)=>b.score-a.score)[0];
+ const match=best?.score?best:null,part=match?.parts.slice().sort((a,b)=>score(b)-score(a))[0]||"";
+ const start=part?Math.max(0,part.toLowerCase().indexOf(terms[0])-32):0;
+ const snippet=part?(start?"…":"")+part.slice(start,start+105)+(start+105<part.length?"…":""):"";
+ let section=null;if(match&&Array.isArray(match.b.sections)){const si=match.b.sections.findIndex(x=>terms.some(t=>noteSearchNormalize(x.title+" "+noteSearchHtml(x.html)).includes(t)));if(si>=0)section=si;}
+ return {title,blockId:match?.b.id||null,snippet,section,rank:titleScore*100+(match?.score||0)};
+}
+async function openNoteSearchResult(id,match){
+ if(id!==noteId){
+  if(noteUploads||noteSaving){toast("Wait for the current save or upload to finish.",true);return}
+  if(noteDirty){await saveTeamNote();if(noteDirty||noteSaving){toast("Save your current document before opening another search result.",true);return}}
+  selectNote(id);
+ }
+ if(noteId!==id)return;
+ if(match?.blockId){noteRevealBlock=match.blockId;noteRevealSection=match.section;renderNoteBlocks();const row=document.querySelector('[data-note-block-id="'+CSS.escape(match.blockId)+'"]');if(row){row.classList.add("note-search-highlight");row.scrollIntoView({behavior:"smooth",block:"center"});setTimeout(()=>row.classList.remove("note-search-highlight"),3500)}}
+ else document.getElementById("noteTitle")?.scrollIntoView({behavior:"smooth",block:"center"});
+}
 function updateNoteList(){
  const list=document.getElementById("notePageList");if(!list||noteDragId)return;
- const q=noteSearch.trim().toLowerCase(),rows=noteRecords().filter(r=>!q||r.data.title.toLowerCase().includes(q)||(r.data.blocks||[]).some(b=>notePlain(b.html).toLowerCase().includes(q))),order=canOrderNotes()&&rows.length>1;
- list.innerHTML=rows.length?rows.map((r,i)=>'<div class="note-page-row" '+(order?'draggable="true" data-order-id="'+esc(r.id)+'"':'')+'><button class="note-page '+(r.id===noteId?"selected":"")+'" data-note-id="'+esc(r.id)+'" '+(order?'title="Drag to reorder, or use Alt + Up / Down"':'')+'><span>▧</span><span class="note-page-name">'+esc(r.data.title)+'</span>'+(order?'<span class="note-page-grip" aria-hidden="true">⠿</span>':'')+'</button>'+(order?'<div class="note-order-arrows"><button type="button" data-note-step="-1" aria-label="Move '+esc(r.data.title)+' up" '+(i===0?"disabled":"")+' title="Move up">↑</button><button type="button" data-note-step="1" aria-label="Move '+esc(r.data.title)+' down" '+(i===rows.length-1?"disabled":"")+' title="Move down">↓</button></div>':'')+'</div>').join(""):'<p class="muted">No pages found.</p>';
- list.querySelectorAll("[data-note-id]").forEach(b=>{b.onclick=()=>{if(!noteDragId)selectNote(b.dataset.noteId)};b.onkeydown=e=>{if(order&&e.altKey&&(e.key==="ArrowUp"||e.key==="ArrowDown")){e.preventDefault();moveNoteBy(b.dataset.noteId,e.key==="ArrowUp"?-1:1,true)}}});
+ const q=noteSearchNormalize(noteSearch),terms=q.split(" ").filter(Boolean),all=noteRecords(),matches=new Map();
+ if(q)for(const r of all){const match=noteSearchMatch(r,terms);if(match)matches.set(r.id,match)}
+ const rows=q?all.filter(r=>matches.has(r.id)).sort((a,b)=>matches.get(b.id).rank-matches.get(a.id).rank):all,order=canOrderNotes()&&rows.length>1;
+ const status=document.getElementById("noteSearchStatus");if(status){status.hidden=!q;status.textContent=q?rows.length+" matching document"+(rows.length===1?"":"s"):"";}
+ const clear=document.getElementById("noteSearchClear");if(clear)clear.hidden=!noteSearch;
+ list.innerHTML=rows.length?rows.map((r,i)=>'<div class="note-page-row" '+(order?'draggable="true" data-order-id="'+esc(r.id)+'"':'')+'><button class="note-page '+(r.id===noteId?"selected":"")+'" data-note-id="'+esc(r.id)+'" '+(order?'title="Drag to reorder, or use Alt + Up / Down"':'')+'><span>▧</span><span class="note-page-name">'+esc(matches.get(r.id)?.title??(r.id===noteId&&noteDraft?noteDraft.title:r.data.title))+(q&&matches.get(r.id)?.snippet?'<small class="note-search-snippet">'+esc(matches.get(r.id).snippet)+'</small>':'')+'</span>'+(order?'<span class="note-page-grip" aria-hidden="true">⠿</span>':'')+'</button>'+(order?'<div class="note-order-arrows"><button type="button" data-note-step="-1" aria-label="Move '+esc(r.data.title)+' up" '+(i===0?"disabled":"")+' title="Move up">↑</button><button type="button" data-note-step="1" aria-label="Move '+esc(r.data.title)+' down" '+(i===rows.length-1?"disabled":"")+' title="Move down">↓</button></div>':'')+'</div>').join(""):'<p class="muted note-search-empty">'+(q?'No matching documents. Try another search.':'No pages found.')+'</p>';
+ list.querySelectorAll("[data-note-id]").forEach(b=>{b.onclick=()=>{if(!noteDragId){if(q)openNoteSearchResult(b.dataset.noteId,matches.get(b.dataset.noteId));else selectNote(b.dataset.noteId)}};b.onkeydown=e=>{if(order&&e.altKey&&(e.key==="ArrowUp"||e.key==="ArrowDown")){e.preventDefault();moveNoteBy(b.dataset.noteId,e.key==="ArrowUp"?-1:1,true)}}});
  list.querySelectorAll("[data-order-id]").forEach(row=>{
   const id=row.dataset.orderId;
   row.querySelectorAll("[data-note-step]").forEach(btn=>btn.onclick=()=>moveNoteBy(id,Number(btn.dataset.noteStep),true));
@@ -123,8 +166,9 @@ function renderTeamNotes(){
  dismissNoteMenu();
  if(!noteDraft&&noteRecords().length){const r=noteRecords()[0];noteId=r.id;noteVersion=r.version;noteDraft={title:r.data.title,blocks:(r.data.blocks||[]).map(normalizeNote)}}
  const write=noteWritable(),selected=noteRecords().find(r=>r.id===noteId),sidebar=document.getElementById("noteSidebar");
- sidebar.innerHTML='<div class="note-side-head"><span>DOCUMENTS</span>'+(write?'<button id="noteNew" title="New document" aria-label="New document">＋</button>':'')+'</div><input id="noteSearch" aria-label="Search documents" placeholder="Find a document…" value="'+esc(noteSearch)+'"><div id="notePageList"></div>';
- updateNoteList();sidebar.querySelector("#noteSearch").oninput=e=>{noteSearch=e.target.value;updateNoteList()};sidebar.querySelector("#noteNew")?.addEventListener("click",()=>createTeamNote());
+ sidebar.innerHTML='<div class="note-side-head"><span>DOCUMENTS</span>'+(write?'<button id="noteNew" title="New document" aria-label="New document">＋</button>':'')+'</div><div class="note-search-wrap"><input id="noteSearch" type="search" aria-label="Search documents and contents" placeholder="Search pages…" value="'+esc(noteSearch)+'"><button id="noteSearchClear" type="button" aria-label="Clear page search" title="Clear search" hidden>×</button></div><div id="noteSearchStatus" class="note-search-status" role="status" aria-live="polite" hidden></div><div id="notePageList"></div>';
+ const search=sidebar.querySelector("#noteSearch"),clearSearch=()=>{search.value="";noteSearch="";noteRevealBlock=null;noteRevealSection=null;updateNoteList();search.focus()};
+ updateNoteList();search.oninput=e=>{noteSearch=e.target.value;noteDragId=null;clearNoteDropMarks();updateNoteList()};search.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();if(noteSearch.trim())sidebar.querySelector("[data-note-id]")?.click()}else if(e.key==="Escape"){e.preventDefault();clearSearch()}};sidebar.querySelector("#noteSearchClear").onclick=clearSearch;sidebar.querySelector("#noteNew")?.addEventListener("click",()=>createTeamNote());
  const content=document.getElementById("content");
  if(!noteDraft){content.innerHTML='<div class="note-canvas note-empty"><h1>Team pages</h1><p class="muted">Your team’s shared documents.</p>'+(write?'<button id="noteFirst" class="button primary">Create document</button>':'')+'</div>';document.getElementById("noteFirst")?.addEventListener("click",()=>createTeamNote());return}
  if(!noteDraft.blocks.length)noteDraft.blocks.push(makeNoteBlock());
@@ -180,15 +224,15 @@ function noteSpecial(b){
  }
  if(t==="table"){const cells=b.cells||[];return '<div class="note-table-scroll"><table class="note-table">'+cells.map((r,i)=>'<tr>'+r.map((c,j)=>'<td '+(write?'contenteditable="true" data-cell="'+i+','+j+'"':'')+'>'+esc(c)+'</td>').join("")+'</tr>').join("")+'</table></div>'+(write?'<button class="note-quiet" data-table-add="row">＋ Row</button><button class="note-quiet" data-table-add="col">＋ Column</button>':'')}
  if(t==="database"||t==="chart"||t==="form"){const entries=noteRowData(b),views=t==="chart"?noteCharts:noteViews;return noteEdit(b,"html",t==="database"?"Database name":t==="chart"?"Chart title":"Form title")+(t==="form"?"":'<select class="note-view" aria-label="Data view" '+(!write?"disabled":"")+'>'+views.map(v=>'<option '+(v===b.view?"selected":"")+'>'+v+'</option>').join("")+'</select>')+(t==="chart"?noteChart(b,entries):t==="database"?noteDataView(b,entries):"")+(t==="form"&&write?'<div class="note-form-fields"><input placeholder="Name" data-form-name><input placeholder="Notes" data-form-notes><button data-form-submit>Submit entry</button></div>':"")+noteDataTable(b,entries)}
- if(t==="columns"||t==="tabs"){const sections=b.sections||[];let active=Math.max(0,Math.min(sections.length-1,b.active||0));return (t==="tabs"?'<div class="note-tabs">'+sections.map((s,i)=>'<button data-tab="'+i+'" class="'+(i===active?"selected":"")+'">'+esc(s.title||"Tab "+(i+1))+'</button>').join("")+'</div>':'')+'<div class="note-section-grid '+(t==="tabs"?"single":"")+'">'+sections.map((s,i)=>'<div '+(t==="tabs"&&i!==active?"hidden":"")+'><input data-section-title="'+i+'" aria-label="Section title" value="'+esc(s.title)+'" '+(!write?"readonly":"")+'><div class="note-content" contenteditable="'+write+'" data-section-body="'+i+'" data-placeholder="Write here…">'+cleanNoteHtml(s.html)+'</div></div>').join("")+'</div>'}
+ if(t==="columns"||t==="tabs"){const sections=b.sections||[];let active=Math.max(0,Math.min(sections.length-1,(noteRevealBlock===b.id&&noteRevealSection!==null?noteRevealSection:b.active)||0));return (t==="tabs"?'<div class="note-tabs">'+sections.map((s,i)=>'<button data-tab="'+i+'" class="'+(i===active?"selected":"")+'">'+esc(s.title||"Tab "+(i+1))+'</button>').join("")+'</div>':'')+'<div class="note-section-grid '+(t==="tabs"?"single":"")+'">'+sections.map((s,i)=>'<div '+(t==="tabs"&&i!==active?"hidden":"")+'><input data-section-title="'+i+'" aria-label="Section title" value="'+esc(s.title)+'" '+(!write?"readonly":"")+'><div class="note-content" contenteditable="'+write+'" data-section-body="'+i+'" data-placeholder="Write here…">'+cleanNoteHtml(s.html)+'</div></div>').join("")+'</div>'}
  return null;
 }
 function renderNoteBlocks(){
  const el=document.getElementById("noteBlocks");if(!el||!noteDraft)return;dismissNoteMenu();noteSelection=null;let n=0;
  el.innerHTML=noteDraft.blocks.map((b,i)=>{
- n=b.type==="number"?n+1:0;const t=b.type,toggle=t.startsWith("toggle"),special=noteSpecial(b),prefix=t==="bullet"?'<span class="note-prefix">•</span>':t==="number"?'<span class="note-prefix">'+n+'.</span>':t==="check"?'<input type="checkbox" class="note-checkbox" aria-label="Complete task" '+(b.done?"checked":"")+' '+(!noteWritable()?"disabled":"")+'>':toggle?'<button class="note-fold" aria-label="Toggle details" aria-expanded="'+(!b.collapsed)+'">'+(b.collapsed?"▸":"▾")+'</button>':"";
+ n=b.type==="number"?n+1:0;const t=b.type,toggle=t.startsWith("toggle"),expanded=!b.collapsed||noteRevealBlock===b.id,special=noteSpecial(b),prefix=t==="bullet"?'<span class="note-prefix">•</span>':t==="number"?'<span class="note-prefix">'+n+'.</span>':t==="check"?'<input type="checkbox" class="note-checkbox" aria-label="Complete task" '+(b.done?"checked":"")+' '+(!noteWritable()?"disabled":"")+'>':toggle?'<button class="note-fold" aria-label="Toggle details" aria-expanded="'+expanded+'">'+(expanded?"▾":"▸")+'</button>':"";
  const color=noteColors[b.color]||"",bg=noteBackgrounds[b.bg]||"";
- return '<div class="note-row'+(noteSelectedBlock===b.id?" note-selected":"")+'" data-note-index="'+i+'" data-note-block-id="'+esc(b.id)+'" tabindex="-1" style="--note-ink:'+color+';--note-bg:'+bg+';--indent:'+Math.min(4,Math.max(0,Number(b.indent)||0))+'"><div class="note-gutter">'+(noteWritable()?'<button data-note-insert title="Insert block" aria-label="Insert block">＋</button><button data-note-options title="Block actions" aria-label="Block actions">⠿</button>':'')+'</div><div class="note-block note-'+t+(b.done&&t==="check"?" checked":"")+(special!==null?" note-structured":"")+'">'+(special!==null?special:prefix+noteEdit(b,"html",t==="paragraph"?"Type / for commands":toggle?"Toggle title":noteTypes[t]+"…"))+'</div>'+(toggle&&!b.collapsed?'<div class="note-toggle-body">'+noteEdit(b,"extra","Write details…")+'</div>':'')+(noteWritable()?'<button class="note-delete-block" data-note-delete title="Delete block" aria-label="Delete '+esc(noteTypes[b.type])+' block">×</button>':'')+'</div>';
+ return '<div class="note-row'+(noteSelectedBlock===b.id?" note-selected":"")+'" data-note-index="'+i+'" data-note-block-id="'+esc(b.id)+'" tabindex="-1" style="--note-ink:'+color+';--note-bg:'+bg+';--indent:'+Math.min(4,Math.max(0,Number(b.indent)||0))+'"><div class="note-gutter">'+(noteWritable()?'<button data-note-insert title="Insert block" aria-label="Insert block">＋</button><button data-note-options title="Block actions" aria-label="Block actions">⠿</button>':'')+'</div><div class="note-block note-'+t+(b.done&&t==="check"?" checked":"")+(special!==null?" note-structured":"")+'">'+(special!==null?special:prefix+noteEdit(b,"html",t==="paragraph"?"Type / for commands":toggle?"Toggle title":noteTypes[t]+"…"))+'</div>'+(toggle&&expanded?'<div class="note-toggle-body">'+noteEdit(b,"extra","Write details…")+'</div>':'')+(noteWritable()?'<button class="note-delete-block" data-note-delete title="Delete block" aria-label="Delete '+esc(noteTypes[b.type])+' block">×</button>':'')+'</div>';
  }).join("");
  el.querySelectorAll(".note-row").forEach(row=>{
  const b=noteDraft.blocks[Number(row.dataset.noteIndex)],write=noteWritable(),on=(selector,fn)=>row.querySelector(selector)?.addEventListener("click",fn);
@@ -196,7 +240,7 @@ function renderNoteBlocks(){
  on("[data-note-delete]",()=>deleteNoteBlock(b.id));
  const file=row.querySelector("[data-note-file]");if(file)file.onchange=()=>{if(file.files?.[0])insertNoteScreenshot(file.files[0],b.id,true)};
  on("[data-note-insert]",e=>openNoteMenu(b,"after",e.currentTarget));on("[data-note-options]",e=>openNoteMenu(b,"actions",e.currentTarget));
- on(".note-fold",()=>{b.collapsed=!b.collapsed;if(write)markNoteDirty();renderNoteBlocks()});
+ on(".note-fold",()=>{const wasOpen=!b.collapsed||noteRevealBlock===b.id;if(noteRevealBlock===b.id){noteRevealBlock=null;noteRevealSection=null}b.collapsed=wasOpen;if(write)markNoteDirty();renderNoteBlocks()});
  on("[data-open-note]",()=>selectNote(b.targetPage));on("[data-pick-page]",()=>pickNotePage(b));on("[data-set-url]",()=>setNoteUrl(b));
  row.querySelectorAll("[data-note-jump]").forEach(x=>x.onclick=()=>noteEditor(x.dataset.noteJump)?.scrollIntoView({behavior:"smooth",block:"center"}));
  if(!write)return;
@@ -221,7 +265,7 @@ function renderNoteBlocks(){
  on("[data-entry-add]",()=>{if(b.entries.length>=100)return;b.entries.push(noteEntry());markNoteDirty();renderNoteBlocks()});
  row.querySelectorAll("[data-entry-delete]").forEach(x=>x.onclick=()=>{b.entries.splice(Number(x.dataset.entryDelete),1);markNoteDirty();renderNoteBlocks()});
  on("[data-form-submit]",()=>{if(b.entries.length>=100)return;const name=row.querySelector("[data-form-name]").value.trim();if(!name)return;b.entries.push({...noteEntry(),name,notes:row.querySelector("[data-form-notes]").value});markNoteDirty();renderNoteBlocks()});
- row.querySelectorAll("[data-tab]").forEach(x=>x.onclick=()=>{b.active=Number(x.dataset.tab);markNoteDirty();renderNoteBlocks()});
+ row.querySelectorAll("[data-tab]").forEach(x=>x.onclick=()=>{if(noteRevealBlock===b.id){noteRevealBlock=null;noteRevealSection=null}b.active=Number(x.dataset.tab);markNoteDirty();renderNoteBlocks()});
  row.querySelectorAll("[data-section-title]").forEach(x=>x.oninput=()=>{b.sections[Number(x.dataset.sectionTitle)].title=x.value;markNoteDirty("section-title:"+b.id+":"+x.dataset.sectionTitle)});
  row.querySelectorAll("[data-section-body]").forEach(x=>{x.oninput=()=>{b.sections[Number(x.dataset.sectionBody)].html=cleanNoteHtml(x.innerHTML);markNoteDirty("section:"+b.id+":"+x.dataset.sectionBody)};x.onpaste=notePasteText});
  });
