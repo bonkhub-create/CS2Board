@@ -3,6 +3,18 @@ main = "worker/index.ts"
 compatibility_date = "2026-12-28"
 compatibility_flags = ["nodejs_compat"]
 
+# Production hostnames are managed with this Worker.
+workers_dev = false
+preview_urls = false
+
+[[routes]]
+pattern = "stratboard.app"
+custom_domain = true
+
+[[routes]]
+pattern = "www.stratboard.app"
+custom_domain = true
+
 [assets]
 directory = "./public"
 binding = "ASSETS"
