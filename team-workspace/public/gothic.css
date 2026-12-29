@@ -361,3 +361,17 @@ body.tactical.export-preview-mode{height:auto;min-height:100vh;overflow:auto;bac
 .workspace .note-search-snippet{display:block;color:#b7a4a9;font-size:11px;font-weight:400;line-height:1.4;margin-top:3px;overflow-wrap:anywhere}
 .workspace .note-search-empty{font-size:12px;padding:5px 4px;line-height:1.45}
 .workspace .note-row.note-search-highlight{outline:1px solid #c49b64!important;outline-offset:3px;border-radius:4px;background:#b4915120}
+
+/* Strategy queues and block reordering */
+.tactical .utility-symbol.decoy{background-size:434.4% 144.8%;background-position:6.6986% 53.5714%;clip-path:polygon(5.4% 71.4%,8.6% 68.4%,16.0% 65.4%,47.6% 41.2%,50.2% 37.4%,47.2% 33.6%,43.8% 30.0%,42.2% 24.0%,43.2% 17.8%,46.6% 13.0%,52.2% 9.8%,59.4% 8.0%,66.4% 10.2%,70.6% 14.6%,74.2% 20.8%,75.2% 27.0%,73.6% 31.0%,75.2% 31.8%,81.2% 40.2%,81.6% 43.0%,72.8% 49.4%,74.2% 55.2%,70.4% 59.2%,68.2% 62.2%,31.6% 86.0%,30.6% 88.2%,23.8% 93.6%,19.8% 95.6%,15.6% 94.4%,5.6% 78.2%)}
+
+.workspace .strategy-queue-tabs,.workspace .strategy-stage-track,.workspace .stage-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:14px 0}
+.workspace .strategy-queue-tabs .tab{padding:10px 15px}
+.workspace .pill.review{color:#e4bb83;border-color:#66523b}
+.workspace .account-admin-link{width:100%;text-align:left}
+.workspace .account-admin-link.selected{background:#422935;color:#f0d8b3}
+.workspace .note-gutter [draggable=true]{cursor:grab}
+.workspace .note-gutter [draggable=true]:active{cursor:grabbing}
+.workspace .note-row.note-block-dragging{opacity:.45}
+.workspace .note-row.block-drop-before::before,.workspace .note-row.block-drop-after::after{content:"";position:absolute;left:0;right:0;height:2px;background:#d5ab76;border-radius:2px;z-index:5;pointer-events:none}
+.workspace .note-row.block-drop-before::before{top:-2px}.workspace .note-row.block-drop-after::after{bottom:-2px}
