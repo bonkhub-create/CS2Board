@@ -27,7 +27,7 @@ export default {
    return new Response(r.body,{status:r.status,headers:h});
   }
   // Only explicitly public static assets are reachable without a session.
-  if(["/favicon.svg","/gothic.css","/workspace.css","/login.js","/workspace.js","/utility-icons.png"].includes(path))return env.ASSETS.fetch(request);
+  if(["/favicon.svg","/gothic.css","/workspace.css","/login.js","/workspace.js","/team-notes.js","/utility-icons.png"].includes(path))return env.ASSETS.fetch(request);
   return new Response("Not found",{status:404,headers:{"Cache-Control":"no-store"}});
  }
 };
