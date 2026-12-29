@@ -13,6 +13,8 @@ const defaultRoster=[["bonk","bonk","orange","bonkhub",0],["packy","Packy","purp
 const rosterColors=["blue","orange","purple","green","yellow","pink","cyan","red","white"];
 async function loadRoster(){
   const db=env.DB!;
+  const existing=(await db.prepare("SELECT * FROM roster_players ORDER BY position").all()).results;
+  if(defaultRoster.every(p=>existing.some((r:any)=>r.id===p[0]&&r.palette_revision===1)))return existing;
   // One-time palette update for existing rosters. Temporary unique colors allow swapping
   // every player's assignment without violating the unique color index. D1 batch is atomic.
   await db.batch([
@@ -77,10 +79,26 @@ export async function POST(request:Request){
     if(body.action==="rosterColor"){
       if(member.role!=="owner")return json({error:"Owner access required"},403);
       const roster=await loadRoster();
-      if(!roster.some((p:any)=>p.id===body.id)||!rosterColors.includes(body.color))return json({error:"Invalid roster player or color"},400);
-      if(roster.some((p:any)=>p.id!==body.id&&p.color===body.color))return json({error:"Each player needs a unique color."},409);
-      try{await db.prepare("UPDATE roster_players SET color=? WHERE id=?").bind(body.color,body.id).run();}catch{return json({error:"This color is already assigned."},409);}
-      return json({ok:true});
+      const player=roster.find((p:any)=>p.id===body.id) as any;
+      if(!player||!rosterColors.includes(body.color))return json({error:"Invalid roster player or color"},400);
+      if(player.color===body.color)return json({ok:true,roster});
+      const other=roster.find((p:any)=>p.id!==player.id&&p.color===body.color) as any;
+      try{
+        if(other){
+          // Swap in one atomic batch; guard against another owner tab changing the palette.
+          const temporary="__swap_"+crypto.randomUUID();
+          await db.batch([
+            db.prepare("UPDATE roster_players SET color=? WHERE id=? AND color=? AND EXISTS (SELECT 1 FROM roster_players WHERE id=? AND color=?)").bind(temporary,player.id,player.color,other.id,other.color),
+            db.prepare("UPDATE roster_players SET color=? WHERE id=? AND color=? AND EXISTS (SELECT 1 FROM roster_players WHERE id=? AND color=?)").bind(player.color,other.id,other.color,player.id,temporary),
+            db.prepare("UPDATE roster_players SET color=? WHERE id=? AND color=?").bind(other.color,player.id,temporary)
+          ]);
+        }else{
+          await db.prepare("UPDATE roster_players SET color=? WHERE id=? AND color=?").bind(body.color,player.id,player.color).run();
+        }
+      }catch{return json({error:"The roster changed in another tab. Try again."},409);}
+      const updated=await loadRoster();
+      if(!updated.some((p:any)=>p.id===player.id&&p.color===body.color)||(other&&!updated.some((p:any)=>p.id===other.id&&p.color===player.color)))return json({error:"The roster changed in another tab. Try again."},409);
+      return json({ok:true,roster:updated,swappedWith:other?.name||null});
     }
     if(["accountCreate","accountEdit","accountReset","accountStatus","accountDelete"].includes(body.action)){
       if(member.role!=="owner")return json({error:"Owner access required"},403);
