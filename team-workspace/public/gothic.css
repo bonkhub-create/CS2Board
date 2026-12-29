@@ -349,3 +349,15 @@ body.tactical.export-preview-mode{height:auto;min-height:100vh;overflow:auto;bac
 .workspace .note-image .note-content{font-size:13px;color:#baaab0}
 @media(max-width:850px){.workspace .note-canvas{padding-right:35px}.workspace .note-delete-block{margin-left:2px;width:23px;opacity:1}.workspace .note-document-bar{flex-wrap:wrap;gap:3px}.workspace .note-history-tools button{min-width:27px}}
 @media(pointer:coarse){.workspace .note-delete-block{opacity:1}}
+
+/* Page search is a live filter across complete document content. */
+.workspace .note-search-wrap{position:relative;display:flex;align-items:center}
+.workspace .note-sidebar .note-search-wrap #noteSearch{padding-right:28px}
+.workspace .note-search-wrap input::-webkit-search-cancel-button{display:none}
+.workspace .note-search-wrap #noteSearchClear{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:24px;height:24px;display:grid;place-items:center;padding:0;margin:0;font-size:18px;line-height:1;color:#c0a6a8;background:transparent;border:0;border-radius:4px}
+.workspace .note-search-wrap #noteSearchClear[hidden],.workspace .note-search-status[hidden]{display:none!important}
+.workspace .note-search-wrap #noteSearchClear:hover{background:#412c37}
+.workspace .note-search-status{padding:2px 4px 5px;color:#ab969b;font-size:11px}
+.workspace .note-search-snippet{display:block;color:#b7a4a9;font-size:11px;font-weight:400;line-height:1.4;margin-top:3px;overflow-wrap:anywhere}
+.workspace .note-search-empty{font-size:12px;padding:5px 4px;line-height:1.45}
+.workspace .note-row.note-search-highlight{outline:1px solid #c49b64!important;outline-offset:3px;border-radius:4px;background:#b4915120}
