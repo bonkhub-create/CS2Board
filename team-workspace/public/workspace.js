@@ -27,6 +27,7 @@ function empty(kind){return '<div class="empty"><h3>No '+esc(pages[kind].toLower
 function selectOptions(list,value){return list.map(x=>{let [v,t]=Array.isArray(x)?x:[x,x];return '<option value="'+esc(v)+'"'+(String(value??"")===v?" selected":"")+'>'+esc(t)+'</option>'}).join("")}
 function render(){
  if(!state.member)return;
+ $("noteSidebar").hidden=page!=="teamnote";document.body.classList.toggle("team-writing",page==="teamnote");if(page!=="teamnote"&&typeof dismissNoteMenu==="function")dismissNoteMenu();
  document.querySelectorAll("#nav [data-page]").forEach(b=>b.classList.toggle("selected",b.dataset.page===page));
  $("crumb").textContent=pages[page];let kind=singular[page]?page:"strategy";
  $("newBtn").textContent="＋ New "+singular[kind];$("newBtn").hidden=page==="members"||page==="teamnote"||!canWrite(kind);$("newBtn").onclick=()=>openEditor(kind);
