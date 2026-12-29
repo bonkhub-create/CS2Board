@@ -25,7 +25,17 @@ const get=(id)=>call(team,undefined,id),post=d=>call(team,d),login=async(usernam
  const noteData={title:'Team protocols',blocks:[{id:'one',type:'h1',html:'Defaults'},{id:'two',type:'check',html:'Review demo',done:false}]};
  const noteCreate=await post({action:'create',kind:'teamnote',data:noteData});assert.equal(noteCreate[0],201);
  const noteId=noteCreate[1].id;assert.deepEqual((await get(noteId))[1].record.data,noteData);
- const richNote={title:'Rich document',blocks:[{id:'toggle',type:'toggleh2',html:'Defaults',extra:'Nested content',collapsed:false},{id:'table',type:'table',html:'',cells:[['Map','Default'],['Mirage','A']]},{id:'db',type:'database',html:'Rounds',view:'board',entries:[{name:'Mid',status:'Ready',date:'2026-12-28',value:'2',notes:'',location:''}]},{id:'cols',type:'columns',html:'',sections:[{title:'CT',html:'Hold'},{title:'T',html:'Execute'}]}]};
+ const png="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j8GQAAAAASUVORK5CYII=";
+ const imageUpload={action:"noteImageUpload",noteId,mime:"image/png",base64:png};
+ const uploaded=await post(imageUpload);assert.equal(uploaded[0],201);const imageId=uploaded[1].id;
+ const getImage=async(c)=>team.GET(new Request("https://example.test/api/team?image="+imageId,{headers:c?{cookie:c}:{}}));
+ let imageResponse=await getImage(ownerCookie);assert.equal(imageResponse.status,200);assert.equal(imageResponse.headers.get("content-type"),"image/png");assert.equal(imageResponse.headers.get("cache-control"),"private, no-store");assert.equal(Buffer.from(await imageResponse.arrayBuffer()).toString("base64"),png);
+ assert.equal((await getImage("")).status,401);
+ assert.equal((await post({...imageUpload,mime:"image/svg+xml"}))[0],400);
+ assert.equal((await post({...imageUpload,base64:Buffer.from("not a valid PNG image").toString("base64")}))[0],400);
+ assert.equal((await post({...imageUpload,noteId:created.id}))[0],404);
+
+ const richNote={title:'Rich document',blocks:[{id:'toggle',type:'toggleh2',html:'Defaults',extra:'Nested content',collapsed:false},{id:'table',type:'table',html:'',cells:[['Map','Default'],['Mirage','A']]},{id:'db',type:'database',html:'Rounds',view:'board',entries:[{name:'Mid',status:'Ready',date:'2026-12-28',value:'2',notes:'',location:''}]},{id:'image',type:'image',html:'Screenshot',imageId},{id:'cols',type:'columns',html:'',sections:[{title:'CT',html:'Hold'},{title:'T',html:'Execute'}]}]};
  const rich=await post({action:'create',kind:'teamnote',data:richNote});assert.equal(rich[0],201);assert.deepEqual((await get(rich[1].id))[1].record.data,richNote);
  assert.equal((await post({action:'create',kind:'teamnote',data:{title:'Invalid table',blocks:[{id:'t',type:'table',html:'',cells:[[123]]}]}}))[0],400);
  const noteIds=[rich[1].id,noteId];
@@ -45,6 +55,7 @@ const get=(id)=>call(team,undefined,id),post=d=>call(team,d),login=async(usernam
  cookie=old;assert.equal((await get())[0],401);cookie=ch[2];
  assert.equal((await post({action:'rosterColor',id:'bonk',color:'pink'}))[0],403);
  assert.equal((await post({action:'noteOrder',ids:[noteId,rich[1].id]}))[0],403);
+ assert.equal((await getImage(cookie)).status,200);assert.equal((await post(imageUpload))[0],201);
  const noteBefore=(await get(noteId))[1].record;
  const noteChanged={...noteData,blocks:[{...noteData.blocks[0],html:'<b>Updated protocols</b>'},noteData.blocks[1]]};
  assert.equal((await post({action:'update',id:noteId,version:noteBefore.version,data:noteChanged}))[0],200);
@@ -62,7 +73,7 @@ const get=(id)=>call(team,undefined,id),post=d=>call(team,d),login=async(usernam
  l=await login('packy','Temporary-pass-3');assert.equal(l[0],200);assert.equal(l[1].mustChange,true);
  old=l[2];owner=true;assert.equal((await post({action:'accountEdit',id:account.id,username:'packy2',name:'Packy',role:'substitute'}))[0],200);
  owner=false;cookie=old;assert.equal((await get())[0],401);cookie='';assert.equal((await login('packy','Temporary-pass-3'))[0],401);
- l=await login('packy2','Temporary-pass-3');assert.equal(l[0],200);cookie=l[2];ch=await call(auth,{action:'password',oldPassword:'Temporary-pass-3',password:'Private-pass-4'});assert.equal(ch[0],200);cookie=ch[2];assert.equal((await get())[1].member.role,'substitute');assert.equal((await post({action:'comment',id:created.id,body:'Blocked'}))[0],403);assert.equal((await post({action:'update',id:noteId,version:2,data:noteData}))[0],403);
+ l=await login('packy2','Temporary-pass-3');assert.equal(l[0],200);cookie=l[2];ch=await call(auth,{action:'password',oldPassword:'Temporary-pass-3',password:'Private-pass-4'});assert.equal(ch[0],200);cookie=ch[2];assert.equal((await get())[1].member.role,'substitute');assert.equal((await post(imageUpload))[0],403);assert.equal((await getImage(cookie)).status,200);assert.equal((await post({action:'comment',id:created.id,body:'Blocked'}))[0],403);assert.equal((await post({action:'update',id:noteId,version:2,data:noteData}))[0],403);
  old=cookie;cookie='';owner=true;assert.equal((await post({action:'accountStatus',id:account.id,status:'suspended'}))[0],200);
  owner=false;cookie=old;assert.equal((await get())[0],401);cookie='';assert.equal((await login('packy2','Private-pass-4'))[0],401);
  owner=true;assert.equal((await post({action:'accountStatus',id:account.id,status:'active'}))[0],200);
