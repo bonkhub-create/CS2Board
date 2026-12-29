@@ -1,7 +1,9 @@
 import { env } from "cloudflare:workers";
 import { getTeamMember, usernameOf, validUsername, validPassword, credentials, sameOrigin, audit } from "../../../lib/team-auth";
 export const dynamic = "force-dynamic";
-const kinds = ["strategy","utility","practice","review","announcement"];
+const kinds = ["strategy","teamnote","utility","practice","review","announcement"];
+const noteBlockTypes=["paragraph","h1","h2","h3","bullet","number","check","quote","callout","code","divider"];
+const validNote=(d:any)=>Array.isArray(d.blocks)&&d.blocks.length<=250&&d.blocks.every((b:any)=>b&&typeof b.id==="string"&&b.id.length<=64&&noteBlockTypes.includes(b.type)&&typeof b.html==="string"&&b.html.length<=100000&&(b.done===undefined||typeof b.done==="boolean"))&&new TextEncoder().encode(JSON.stringify(d)).length<=600000;
 const roles = ["coach","player","substitute"];
 const mapKeys = ["de_mirage","de_inferno","de_dust2","de_nuke","de_overpass","de_anubis","de_ancient","de_vertigo","de_train","de_cache"];
 const validBoard=(b:any,map:string)=>b && b.v===1 && Array.isArray(b.elements) && b.map===map && JSON.stringify(b).length<=750000;
@@ -41,7 +43,7 @@ export async function POST(request:Request){
     const db=env.DB!, body=await request.json() as any;
     const admin=member.role==="owner"||member.role==="coach";
     if(body.action==="rosterColor"){
-      if(!admin)return json({error:"Owner or coach access required"},403);
+      if(member.role!=="owner")return json({error:"Owner access required"},403);
       const roster=await loadRoster();
       if(!roster.some((p:any)=>p.id===body.id)||!rosterColors.includes(body.color))return json({error:"Invalid roster player or color"},400);
       if(roster.some((p:any)=>p.id!==body.id&&p.color===body.color))return json({error:"Each player needs a unique color."},409);
@@ -87,7 +89,7 @@ export async function POST(request:Request){
       await db.prepare("INSERT INTO comments (id,record_id,author,body,created) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),body.id,member.id,content,Date.now()).run();return json({ok:true});
     }
     if(body.action==="create"){
-      if(!kinds.includes(body.kind)||!validData(body.data))return json({error:"Invalid entry"},400);
+      if(!kinds.includes(body.kind)||!validData(body.data)||(body.kind==="teamnote"&&!validNote(body.data)))return json({error:"Invalid entry"},400);
       if(["strategy","utility"].includes(body.kind)&&(!mapKeys.includes(body.data.map)||!["T","CT"].includes(body.data.side)))return json({error:"Choose a valid map and side"},400);
       if(body.kind==="strategy"&&body.data.board&&!validBoard(body.data.board,body.data.map))return json({error:"Invalid or mismatched board"},400);
       if(!admin&&["announcement"].includes(body.kind))return json({error:"Coach or owner access required"},403);
@@ -110,7 +112,7 @@ export async function POST(request:Request){
       data={...data,board:body.board};
       if(!admin&&data.status==="Match-ready")data.status="Testing";
     }else{
-      if(!validData(body.data))return json({error:"Invalid entry"},400);
+      if(!validData(body.data)||(row.kind==="teamnote"&&!validNote(body.data)))return json({error:"Invalid entry"},400);
       const before=data;data={...body.data,board:before.board};
       if(["strategy","utility"].includes(row.kind)&&(!mapKeys.includes(data.map)||!["T","CT"].includes(data.side)))return json({error:"Choose a valid map and side"},400);
       if(row.kind==="strategy"&&before.board&&before.map!==data.map)return json({error:"This entry has a saved board. Duplicate it or create a fresh strategy for a different map."},400);
