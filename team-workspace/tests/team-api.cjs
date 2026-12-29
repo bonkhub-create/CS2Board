@@ -22,11 +22,23 @@ const get=(id)=>call(team,undefined,id),post=d=>call(team,d),login=async(usernam
  const account=(await get())[1].access.accounts[0];assert.equal(account.username,'packy');assert.equal(account.password_hash,undefined);
  assert.equal((await post({action:'accountCreate',username:'admin',name:'Admin',role:'owner',password:'Temporary-pass-1'}))[0],400);
  const [sc,created]=await post({action:'create',kind:'strategy',data:{title:'Default',map:'de_mirage',side:'T',status:'Match-ready'}});assert.equal(sc,201);
+ const noteData={title:'Team protocols',blocks:[{id:'one',type:'h1',html:'Defaults'},{id:'two',type:'check',html:'Review demo',done:false}]};
+ const noteCreate=await post({action:'create',kind:'teamnote',data:noteData});assert.equal(noteCreate[0],201);
+ const noteId=noteCreate[1].id;assert.deepEqual((await get(noteId))[1].record.data,noteData);
+ assert.equal((await post({action:'create',kind:'teamnote',data:{title:'Invalid',blocks:[{id:'bad',type:'unknown',html:'no'}]}}))[0],400);
+
  owner=false;assert.equal((await login('packy','bad'))[0],401);
  let l=await login('packy','Temporary-pass-1');assert.equal(l[0],200);assert.equal(l[1].mustChange,true);cookie=l[2];
  assert.equal((await get())[0],403);assert.equal((await post({action:'accountDelete',id:account.id}))[0],403);
  let old=cookie;let ch=await call(auth,{action:'password',oldPassword:'Temporary-pass-1',password:'Private-pass-2'});assert.equal(ch[0],200);cookie=ch[2];assert.equal((await get())[0],200);assert.equal((await get())[1].access,undefined);
  cookie=old;assert.equal((await get())[0],401);cookie=ch[2];
+ assert.equal((await post({action:'rosterColor',id:'bonk',color:'pink'}))[0],403);
+ const noteBefore=(await get(noteId))[1].record;
+ const noteChanged={...noteData,blocks:[{...noteData.blocks[0],html:'<b>Updated protocols</b>'},noteData.blocks[1]]};
+ assert.equal((await post({action:'update',id:noteId,version:noteBefore.version,data:noteChanged}))[0],200);
+ assert.equal((await post({action:'update',id:noteId,version:noteBefore.version,data:noteData}))[0],409);
+ assert.deepEqual((await get(noteId))[1].record.data.blocks,noteChanged.blocks);
+
  assert.equal((await post({action:'accountDelete',id:account.id}))[0],403);
  let r=(await get(created.id))[1].record;let board={v:1,name:'Default',map:'de_mirage',notes:'',elements:[]};
  assert.equal((await post({action:'board',id:r.id,version:r.version,board}))[0],200);
@@ -38,7 +50,7 @@ const get=(id)=>call(team,undefined,id),post=d=>call(team,d),login=async(usernam
  l=await login('packy','Temporary-pass-3');assert.equal(l[0],200);assert.equal(l[1].mustChange,true);
  old=l[2];owner=true;assert.equal((await post({action:'accountEdit',id:account.id,username:'packy2',name:'Packy',role:'substitute'}))[0],200);
  owner=false;cookie=old;assert.equal((await get())[0],401);cookie='';assert.equal((await login('packy','Temporary-pass-3'))[0],401);
- l=await login('packy2','Temporary-pass-3');assert.equal(l[0],200);cookie=l[2];ch=await call(auth,{action:'password',oldPassword:'Temporary-pass-3',password:'Private-pass-4'});assert.equal(ch[0],200);cookie=ch[2];assert.equal((await get())[1].member.role,'substitute');assert.equal((await post({action:'comment',id:created.id,body:'Blocked'}))[0],403);
+ l=await login('packy2','Temporary-pass-3');assert.equal(l[0],200);cookie=l[2];ch=await call(auth,{action:'password',oldPassword:'Temporary-pass-3',password:'Private-pass-4'});assert.equal(ch[0],200);cookie=ch[2];assert.equal((await get())[1].member.role,'substitute');assert.equal((await post({action:'comment',id:created.id,body:'Blocked'}))[0],403);assert.equal((await post({action:'update',id:noteId,version:2,data:noteData}))[0],403);
  old=cookie;cookie='';owner=true;assert.equal((await post({action:'accountStatus',id:account.id,status:'suspended'}))[0],200);
  owner=false;cookie=old;assert.equal((await get())[0],401);cookie='';assert.equal((await login('packy2','Private-pass-4'))[0],401);
  owner=true;assert.equal((await post({action:'accountStatus',id:account.id,status:'active'}))[0],200);
