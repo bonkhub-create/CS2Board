@@ -1154,7 +1154,15 @@ function syncRosterSelectors(){
 }
 function chooseRoster(id){const p=rosterPlayer(id);if(!p)return;currentRosterId=p.id;currentTool='teammate';document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool==='teammate'));document.querySelectorAll('[data-mob-tool]').forEach(b=>b.classList.toggle('active',b.dataset.mobTool==='teammate'));syncRosterSelectors();}
 function assignRoster(el,id){if(!el||el.type!=='player'||el.enemy)return;pushUndo();el.rosterId=id||null;syncRosterMarker(el);updateSidebar(el);updateMobSelSheet();render();}
-async function refreshRoster(){try{const res=await fetch('/api/team?roster=1',{cache:'no-store'});if(res.status===401||res.status===403){location.replace('/login.html');return;}if(res.ok){const data=await res.json();if(Array.isArray(data.roster)&&data.roster.length){roster=data.roster;syncRosterSelectors();elements.forEach(syncRosterMarker);if(selectedEl){updateSidebar(selectedEl);updateMobSelSheet()}render();}}}catch{}}
+let rosterRefreshPending=false;
+function applySharedRoster(next){
+ if(!Array.isArray(next)||!next.length||!next.every(p=>typeof p.id==='string'&&typeof p.name==='string'&&PLAYER_COLOR_KEYS.includes(p.color)))return false;
+ const changed=JSON.stringify(roster.map(p=>[p.id,p.name,p.color]))!==JSON.stringify(next.map(p=>[p.id,p.name,p.color]));
+ roster=next;
+ if(changed){syncRosterSelectors();elements.forEach(syncRosterMarker);if(selectedEl){updateSidebar(selectedEl);updateMobSelSheet()}render();}
+ return changed;
+}
+async function refreshRoster(){if(rosterRefreshPending||teamLoading)return;rosterRefreshPending=true;try{const res=await fetch('/api/team?roster=1',{cache:'no-store'});if(res.status===401||res.status===403){location.replace('/login.html');return;}if(res.ok){const data=await res.json();const changed=applySharedRoster(data.roster);if(changed&&exportPreview&&teamRecord)await showExportPreview();}}catch{}finally{rosterRefreshPending=false}}
 
 const MAP_SCALE = {
   de_mirage:5.00,de_inferno:4.90,de_dust2:4.40,de_nuke:7.00,
@@ -3476,7 +3484,7 @@ async function loadTeamBoard(id){
   teamLoading=true;updateTeamUI();
   try{
     const res=await teamApi(null,id); if(res.record.kind!=='strategy')throw Error('Not a strategy');
-    if(Array.isArray(res.roster)&&res.roster.length){roster=res.roster;syncRosterSelectors();}
+    applySharedRoster(res.roster);
     teamRecord=res.record;teamRevision=teamRecord.version;teamReadOnly=exportPreview||res.member.role==='substitute';
     const d=teamRecord.data;
     const board=d.board||{v:1,name:d.title,map:d.map,notes:'',elements:[],playerCnt:{teammate:1,enemy:1},waypointCnt:1};
@@ -3517,8 +3525,12 @@ teamBtn.onclick=saveTeamBoard;
 teamMobile.onclick=()=>{closeSheet('mob-actions-overlay');saveTeamBoard()};
 syncRosterSelectors();
 if(exportPreview){document.body.classList.add('export-preview-mode');if(teamParams.get('embed')==='1')document.body.classList.add('export-embedded');document.getElementById('export-preview').hidden=false;}
-if(teamId)loadTeamBoard(teamId);else refreshRoster();
-if(!exportPreview)window.addEventListener('focus',refreshRoster);
+syncRosterSelectors();if(teamId)loadTeamBoard(teamId);else refreshRoster();
+window.addEventListener('focus',refreshRoster);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshRoster()});
+try{const rosterChannel=new BroadcastChannel('stratboard-roster');rosterChannel.onmessage=e=>{if(e.data?.type==='changed')refreshRoster()};}catch{}
+// Keep an already-open board in sync with changes made by another teammate/browser.
+setInterval(()=>{if(!document.hidden)refreshRoster()},12000);
 
 
 </script>
