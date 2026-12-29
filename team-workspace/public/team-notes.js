@@ -1,6 +1,7 @@
 "use strict";
 // Team documents share the existing records API and optimistic version checks.
 const noteTypes={paragraph:"Text",h1:"Heading 1",h2:"Heading 2",h3:"Heading 3",bullet:"Bulleted list",number:"Numbered list",check:"To-do list",quote:"Quote",callout:"Callout",code:"Code",divider:"Divider",h4:"Heading 4",toggle:"Toggle list",toggleh1:"Toggle heading 1",toggleh2:"Toggle heading 2",toggleh3:"Toggle heading 3",toggleh4:"Toggle heading 4",pageLink:"Link to page",table:"Table",image:"Image",video:"Video",audio:"Audio",fileLink:"File link",bookmark:"Web bookmark",embed:"Embed link",database:"Database",chart:"Chart",toc:"Table of contents",equation:"Block equation",button:"Link button",breadcrumb:"Breadcrumb",tabs:"Tabs",columns:"Columns",mermaid:"Mermaid source",synced:"Linked page excerpt",linkedDatabase:"Linked database",form:"Entry form"};
+let noteUndo=[],noteRedo=[],noteHistoryId=null,noteHistoryPresent="",noteHistoryGroup="",noteHistoryTime=0,noteRestoring=false,noteSelectedBlock=null,noteUploads=0;
 let noteId=null,noteVersion=0,noteDraft=null,noteDirty=false,noteSaving=false,noteTimer=null,noteSearch="",noteConflict=false,noteSelection=null,noteEpoch=0;
 const noteWritable=()=>state.member&&state.member.role!=="substitute";
 const noteRecords=()=>state.records.filter(r=>r.kind==="teamnote").sort((a,b)=>(a.note_position??Number.MAX_SAFE_INTEGER)-(b.note_position??Number.MAX_SAFE_INTEGER)||(a.created||0)-(b.created||0)||a.id.localeCompare(b.id));
@@ -21,18 +22,38 @@ function cleanNoteHtml(html){
 }
 function notePlain(html){const t=document.createElement("template");t.innerHTML=cleanNoteHtml(html);return t.content.textContent||""}
 function selectNote(id){
+ if(id===noteId&&noteDraft)return;
+ if(noteUploads){toast("Wait for the screenshot upload to finish.",true);return}
  if(noteDirty||noteSaving){if(!leaveTeamNotes())return;}
  const row=noteRecords().find(r=>r.id===id);if(!row)return;
  noteId=row.id;noteVersion=row.version;noteDraft={title:row.data.title,blocks:Array.isArray(row.data.blocks)?row.data.blocks.map(b=>normalizeNote(b)):[]};
- noteDirty=false;noteConflict=false;noteSelection=null;renderTeamNotes();
+ noteDirty=false;noteConflict=false;noteSelection=null;resetNoteHistory();renderTeamNotes();
 }
 function leaveTeamNotes(){
+ if(noteUploads){toast("Wait for the screenshot upload to finish.",true);return false}
  if(noteSaving){toast("Wait for the current save to finish.",true);return false;}
  if(noteDirty&&!confirm("You have unsaved team page changes. Discard them?"))return false;
- dismissNoteMenu();clearTimeout(noteTimer);noteId=null;noteDraft=null;noteDirty=false;noteConflict=false;noteSelection=null;return true;
+ dismissNoteMenu();clearTimeout(noteTimer);noteId=null;noteDraft=null;noteDirty=false;noteConflict=false;noteSelection=null;resetNoteHistory();return true;
 }
 function noteStatus(msg){const el=document.getElementById("noteStatus");if(el)el.textContent=msg;}
-function markNoteDirty(){if(!noteWritable()||!noteDraft)return;noteDirty=true;noteEpoch++;noteStatus(noteConflict?"Conflict — copy or reload before editing again":"Unsaved changes");clearTimeout(noteTimer);if(!noteConflict)noteTimer=setTimeout(()=>saveTeamNote(),850)}
+function resetNoteHistory(){noteUndo=[];noteRedo=[];noteHistoryId=noteId;noteHistoryPresent=noteDraft?JSON.stringify(noteDraft):"";noteHistoryGroup="";noteHistoryTime=0;noteSelectedBlock=null;updateNoteHistoryButtons()}
+function updateNoteHistoryButtons(){const undo=document.getElementById("noteUndo"),redo=document.getElementById("noteRedo");if(undo)undo.disabled=!!noteUploads||!noteUndo.length;if(redo)redo.disabled=!!noteUploads||!noteRedo.length}
+function trimNoteHistory(stack){let bytes=0;for(let i=stack.length-1;i>=0;i--){bytes+=stack[i].length*2;if(bytes>10000000||stack.length-i>80){stack.splice(0,i+1);break}}}
+function recordNoteHistory(group=""){
+ const next=JSON.stringify(noteDraft);if(noteHistoryId!==noteId){resetNoteHistory();return}
+ if(next===noteHistoryPresent)return;
+ const now=Date.now(),merge=group&&group===noteHistoryGroup&&now-noteHistoryTime<900&&noteUndo.length;
+ if(!merge)noteUndo.push(noteHistoryPresent);
+ noteHistoryPresent=next;noteHistoryGroup=group;noteHistoryTime=now;noteRedo=[];trimNoteHistory(noteUndo);updateNoteHistoryButtons();
+}
+function noteHistoryStep(redo=false){
+ if(!noteWritable()||!noteDraft||noteUploads)return;const from=redo?noteRedo:noteUndo,to=redo?noteUndo:noteRedo;if(!from.length)return;
+ const active=noteSelectedBlock,index=Math.max(0,noteDraft.blocks.findIndex(b=>b.id===active)),titleFocused=document.activeElement?.id==="noteTitle";
+ to.push(noteHistoryPresent);trimNoteHistory(to);noteDraft=JSON.parse(from.pop());if(!noteDraft.blocks.length)noteDraft.blocks.push(makeNoteBlock());noteHistoryPresent=JSON.stringify(noteDraft);noteHistoryGroup="";noteHistoryTime=0;
+ noteRestoring=true;markNoteDirty();noteRestoring=false;
+ const title=document.getElementById("noteTitle");if(title)title.value=noteDraft.title;const crumb=document.querySelector(".note-crumb");if(crumb)crumb.textContent="Team pages / "+noteDraft.title;renderNoteBlocks();updateNoteHistoryButtons();if(titleFocused)title?.focus();else if(active&&noteBlock(active))noteFocus(active);else if(noteDraft.blocks.length)noteFocus(noteDraft.blocks[Math.min(index,noteDraft.blocks.length-1)].id);
+}
+function markNoteDirty(group=""){if(!noteWritable()||!noteDraft)return;if(!noteRestoring)recordNoteHistory(typeof group==="string"?group:"");noteDirty=true;noteEpoch++;noteStatus(noteConflict?"Conflict — copy or reload before editing again":"Unsaved changes");clearTimeout(noteTimer);if(!noteConflict)noteTimer=setTimeout(()=>saveTeamNote(),850)}
 async function saveTeamNote(){
  if(!noteWritable()||!noteDraft||!noteId||!noteDirty||noteSaving||noteConflict)return;
  clearTimeout(noteTimer);const id=noteId,version=noteVersion,epoch=noteEpoch;
@@ -85,7 +106,7 @@ function formatNote(command){
  let value=null;if(command==="createLink"){value=prompt("Link URL (https://…)");if(!value)return;try{if(!["https:","http:"].includes(new URL(value).protocol))throw Error()}catch{toast("Use a valid HTTP or HTTPS URL",true);return;}}
  const edit=noteSelection.edit;edit.focus();const sel=getSelection();sel.removeAllRanges();sel.addRange(noteSelection.range);document.execCommand(command,false,value);edit.dispatchEvent(new Event("input",{bubbles:true}));
 }
-window.addEventListener("beforeunload",e=>{if(noteDirty||noteSaving){e.preventDefault();e.returnValue="";}});
+window.addEventListener("beforeunload",e=>{if(noteDirty||noteSaving||noteUploads){e.preventDefault();e.returnValue="";}});
 
 // Continuous page canvas; the page model is independent of the editing DOM.
 const noteColors={default:"",gray:"#a7a2a4",brown:"#c4a082",orange:"#ef9b60",yellow:"#e9c65c",green:"#84bf9e",blue:"#7daee6",purple:"#b9a0e8",pink:"#e6a1c4",red:"#e88c91"};
@@ -97,7 +118,7 @@ function normalizeNote(b){return {...b,type:noteTypes[b.type]?b.type:"paragraph"
 function noteUrl(v){try{const u=new URL(v);return ["https:","http:"].includes(u.protocol)?u.href:""}catch{return ""}}
 function noteBlock(id){return noteDraft?.blocks.find(b=>b.id===id)}
 function noteEditor(id){return document.querySelector('[data-note-content="'+CSS.escape(id)+'"]')}
-function noteFocus(id,atStart=false){const e=noteEditor(id);if(!e)return;e.focus();const r=document.createRange();r.selectNodeContents(e);r.collapse(atStart);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+function noteFocus(id,atStart=false){selectNoteBlock(id);const e=noteEditor(id);if(!e){document.querySelector('[data-note-block-id="'+CSS.escape(id)+'"]')?.focus();return}e.focus();const r=document.createRange();r.selectNodeContents(e);r.collapse(atStart);const s=getSelection();s.removeAllRanges();s.addRange(r)}
 function renderTeamNotes(){
  dismissNoteMenu();
  if(!noteDraft&&noteRecords().length){const r=noteRecords()[0];noteId=r.id;noteVersion=r.version;noteDraft={title:r.data.title,blocks:(r.data.blocks||[]).map(normalizeNote)}}
@@ -107,13 +128,14 @@ function renderTeamNotes(){
  const content=document.getElementById("content");
  if(!noteDraft){content.innerHTML='<div class="note-canvas note-empty"><h1>Team pages</h1><p class="muted">Your team’s shared documents.</p>'+(write?'<button id="noteFirst" class="button primary">Create document</button>':'')+'</div>';document.getElementById("noteFirst")?.addEventListener("click",()=>createTeamNote());return}
  if(!noteDraft.blocks.length)noteDraft.blocks.push(makeNoteBlock());
- content.innerHTML='<section class="note-paper"><header class="note-document-bar"><span class="note-crumb">Team pages <span> / </span> '+esc(noteDraft.title)+'</span><div class="note-actions"><span id="noteStatus" role="status">'+(noteDirty?"Unsaved changes":"Saved")+'</span>'+(write?'<button id="noteSave" title="Save now" class="note-quiet">Save</button>':'')+'<details class="note-doc-menu"><summary aria-label="Document actions">•••</summary><div><button id="noteCopy">Copy text</button>'+(write?'<button id="noteDuplicate">Duplicate document</button>':'')+((state.member.role==="owner"||state.member.role==="coach"||selected?.author===state.member.id)&&write?'<button id="noteDelete">Delete document</button>':'')+'</div></details></div></header><article class="note-canvas"><input id="noteTitle" class="note-title" aria-label="Document title" maxlength="180" value="'+esc(noteDraft.title)+'" '+(!write?"readonly":"")+'><div id="noteBlocks"></div>'+(write?'<button class="note-new-line" id="noteAdd" title="Insert a block">＋ <span>Type / for commands</span></button>':'')+'</article></section>';
+ if(noteHistoryId!==noteId||!noteHistoryPresent)resetNoteHistory();
+ content.innerHTML='<section class="note-paper"><header class="note-document-bar"><span class="note-crumb">Team pages <span> / </span> '+esc(noteDraft.title)+'</span><div class="note-actions"><span id="noteStatus" role="status">'+(noteDirty?"Unsaved changes":"Saved")+'</span>'+(write?'<div class="note-history-tools"><button id="noteUndo" class="note-quiet" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button><button id="noteRedo" class="note-quiet" title="Redo (Ctrl+Shift+Z or Ctrl+Y)" aria-label="Redo" disabled>↷</button></div><button id="noteSave" title="Save now" class="note-quiet">Save</button>':'')+'<details class="note-doc-menu"><summary aria-label="Document actions">•••</summary><div><button id="noteCopy">Copy text</button>'+(write?'<button id="noteDuplicate">Duplicate document</button>':'')+((state.member.role==="owner"||state.member.role==="coach"||selected?.author===state.member.id)&&write?'<button id="noteDelete">Delete document</button>':'')+'</div></details></div></header><article class="note-canvas"><input id="noteTitle" class="note-title" aria-label="Document title" maxlength="180" value="'+esc(noteDraft.title)+'" '+(!write?"readonly":"")+'><div id="noteBlocks"></div>'+(write?'<button class="note-new-line" id="noteAdd" title="Insert a block">＋ <span>Type / for commands</span></button>':'')+'</article></section>';
  const on=(id,fn)=>document.getElementById(id)?.addEventListener("click",fn);
- document.getElementById("noteTitle").oninput=e=>{noteDraft.title=e.target.value;document.querySelector(".note-crumb").textContent="Team pages / "+noteDraft.title;markNoteDirty()};
+ document.getElementById("noteTitle").oninput=e=>{noteDraft.title=e.target.value;document.querySelector(".note-crumb").textContent="Team pages / "+noteDraft.title;markNoteDirty("title")};
  document.getElementById("noteTitle").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();noteFocus(noteDraft.blocks[0].id,true)}};
- on("noteSave",saveTeamNote);on("noteDuplicate",()=>createTeamNote(true));on("noteAdd",()=>{const b=addNoteBlock("paragraph");if(b)openNoteMenu(b,"insert",noteEditor(b.id))});
+ on("noteUndo",()=>noteHistoryStep());on("noteRedo",()=>noteHistoryStep(true));updateNoteHistoryButtons();on("noteSave",saveTeamNote);on("noteDuplicate",()=>createTeamNote(true));on("noteAdd",()=>{const b=addNoteBlock("paragraph");if(b)openNoteMenu(b,"insert",noteEditor(b.id))});
  on("noteCopy",async()=>{try{await navigator.clipboard.writeText(noteDraft.title+"\n\n"+noteDraft.blocks.map(b=>notePlain(b.html)+(b.extra?"\n"+notePlain(b.extra):"")+(b.url?"\n"+b.url:"")+(b.cells?"\n"+b.cells.map(r=>r.join("\t")).join("\n"):"")).join("\n\n"));toast("Document copied")}catch{toast("Clipboard permission denied",true)}});
- on("noteDelete",async()=>{if(noteSaving||!confirm("Delete this document?"))return;try{await request({action:"delete",id:noteId});clearTimeout(noteTimer);noteDirty=false;noteId=null;noteDraft=null;await refresh(false);renderTeamNotes();toast("Document deleted")}catch(e){toast(e.message,true)}});
+ on("noteDelete",async()=>{if(noteSaving||noteUploads||!confirm("Delete this document?"))return;try{await request({action:"delete",id:noteId});clearTimeout(noteTimer);noteDirty=false;noteId=null;noteDraft=null;resetNoteHistory();await refresh(false);renderTeamNotes();toast("Document deleted")}catch(e){toast(e.message,true)}});
  renderNoteBlocks();
 }
 function addNoteBlock(type="paragraph",at=noteDraft.blocks.length){
@@ -144,7 +166,7 @@ function noteDataTable(b,entries=noteRowData(b),readOnly=false){
  return '<div class="note-table-scroll"><table class="note-table"><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join("")+(write?'<th></th>':'')+'</tr></thead><tbody>'+entries.map((e,i)=>'<tr>'+cols.map(c=>'<td '+(write?'contenteditable="true" data-entry="'+i+'" data-col="'+c+'"':'')+'>'+esc(e[c]||"")+'</td>').join("")+(write?'<td><button data-entry-delete="'+i+'" title="Remove row">×</button></td>':'')+'</tr>').join("")+'</tbody></table></div>'+(write?'<button class="note-quiet" data-entry-add>＋ New row</button>':'');
 }
 function noteSpecial(b){
- const write=noteWritable(),u=noteUrl(b.url),t=b.type;
+ const write=noteWritable(),t=b.type,uploaded=t==="image"&&typeof b.imageId==="string"&&/^[0-9a-f-]{36}$/i.test(b.imageId),u=uploaded?"/api/team?image="+encodeURIComponent(b.imageId):noteUrl(b.url);
  if(t==="divider")return "<hr>";
  if(t==="toc")return '<nav class="note-toc">'+noteDraft.blocks.filter(x=>/^(h[1-4]|toggleh[1-4])$/.test(x.type)).map(x=>'<button data-note-jump="'+esc(x.id)+'">'+esc(notePlain(x.html)||"Untitled heading")+'</button>').join("")+'</nav>';
  if(t==="breadcrumb")return '<div class="note-breadcrumb">Team pages / '+esc(noteDraft.title)+'</div>';
@@ -154,7 +176,7 @@ function noteSpecial(b){
  }
  if(["image","video","audio","fileLink","bookmark","embed","button"].includes(t)){
  let media="";if(u){const href=esc(u);if(t==="image")media='<img class="note-media" src="'+href+'" loading="lazy" alt="'+esc(notePlain(b.html)||"Linked image")+'">';else if(t==="video")media='<video class="note-media" controls preload="none" src="'+href+'"></video>';else if(t==="audio")media='<audio controls preload="none" src="'+href+'"></audio>';else media='<a class="note-link-card" target="_blank" rel="noopener noreferrer" href="'+href+'">'+esc(notePlain(b.html)||u)+' ↗</a>'}
- return media+(write?'<button class="note-quiet" data-set-url>'+ (u?"Change URL":"Add "+noteTypes[t]+" URL")+'</button>':'')+(["image","video","audio"].includes(t)?noteEdit(b,"html","Caption…"):"");
+ return media+(write?(t==="image"?'<div class="note-image-actions"><label class="note-quiet note-image-upload">'+(u?"Replace image":"Upload image")+'<input type="file" data-note-file accept="image/png,image/jpeg,image/webp" aria-label="Upload image"></label><button class="note-quiet" data-set-url>'+(u?"Use image URL":"Add image URL")+'</button>'+(!u?'<span class="muted">or paste a screenshot</span>':'')+'</div>':'<button class="note-quiet" data-set-url>'+ (u?"Change URL":"Add "+noteTypes[t]+" URL")+'</button>'):'')+(["image","video","audio"].includes(t)?noteEdit(b,"html","Caption…"):"");
  }
  if(t==="table"){const cells=b.cells||[];return '<div class="note-table-scroll"><table class="note-table">'+cells.map((r,i)=>'<tr>'+r.map((c,j)=>'<td '+(write?'contenteditable="true" data-cell="'+i+','+j+'"':'')+'>'+esc(c)+'</td>').join("")+'</tr>').join("")+'</table></div>'+(write?'<button class="note-quiet" data-table-add="row">＋ Row</button><button class="note-quiet" data-table-add="col">＋ Column</button>':'')}
  if(t==="database"||t==="chart"||t==="form"){const entries=noteRowData(b),views=t==="chart"?noteCharts:noteViews;return noteEdit(b,"html",t==="database"?"Database name":t==="chart"?"Chart title":"Form title")+(t==="form"?"":'<select class="note-view" aria-label="Data view" '+(!write?"disabled":"")+'>'+views.map(v=>'<option '+(v===b.view?"selected":"")+'>'+v+'</option>').join("")+'</select>')+(t==="chart"?noteChart(b,entries):t==="database"?noteDataView(b,entries):"")+(t==="form"&&write?'<div class="note-form-fields"><input placeholder="Name" data-form-name><input placeholder="Notes" data-form-notes><button data-form-submit>Submit entry</button></div>':"")+noteDataTable(b,entries)}
@@ -166,10 +188,13 @@ function renderNoteBlocks(){
  el.innerHTML=noteDraft.blocks.map((b,i)=>{
  n=b.type==="number"?n+1:0;const t=b.type,toggle=t.startsWith("toggle"),special=noteSpecial(b),prefix=t==="bullet"?'<span class="note-prefix">•</span>':t==="number"?'<span class="note-prefix">'+n+'.</span>':t==="check"?'<input type="checkbox" class="note-checkbox" aria-label="Complete task" '+(b.done?"checked":"")+' '+(!noteWritable()?"disabled":"")+'>':toggle?'<button class="note-fold" aria-label="Toggle details" aria-expanded="'+(!b.collapsed)+'">'+(b.collapsed?"▸":"▾")+'</button>':"";
  const color=noteColors[b.color]||"",bg=noteBackgrounds[b.bg]||"";
- return '<div class="note-row" data-note-index="'+i+'" style="--note-ink:'+color+';--note-bg:'+bg+';--indent:'+Math.min(4,Math.max(0,Number(b.indent)||0))+'"><div class="note-gutter">'+(noteWritable()?'<button data-note-insert title="Insert block" aria-label="Insert block">＋</button><button data-note-options title="Block actions" aria-label="Block actions">⠿</button>':'')+'</div><div class="note-block note-'+t+(b.done&&t==="check"?" checked":"")+(special!==null?" note-structured":"")+'">'+(special!==null?special:prefix+noteEdit(b,"html",t==="paragraph"?"Type / for commands":toggle?"Toggle title":noteTypes[t]+"…"))+'</div>'+(toggle&&!b.collapsed?'<div class="note-toggle-body">'+noteEdit(b,"extra","Write details…")+'</div>':'')+'</div>';
+ return '<div class="note-row'+(noteSelectedBlock===b.id?" note-selected":"")+'" data-note-index="'+i+'" data-note-block-id="'+esc(b.id)+'" tabindex="-1" style="--note-ink:'+color+';--note-bg:'+bg+';--indent:'+Math.min(4,Math.max(0,Number(b.indent)||0))+'"><div class="note-gutter">'+(noteWritable()?'<button data-note-insert title="Insert block" aria-label="Insert block">＋</button><button data-note-options title="Block actions" aria-label="Block actions">⠿</button>':'')+'</div><div class="note-block note-'+t+(b.done&&t==="check"?" checked":"")+(special!==null?" note-structured":"")+'">'+(special!==null?special:prefix+noteEdit(b,"html",t==="paragraph"?"Type / for commands":toggle?"Toggle title":noteTypes[t]+"…"))+'</div>'+(toggle&&!b.collapsed?'<div class="note-toggle-body">'+noteEdit(b,"extra","Write details…")+'</div>':'')+(noteWritable()?'<button class="note-delete-block" data-note-delete title="Delete block" aria-label="Delete '+esc(noteTypes[b.type])+' block">×</button>':'')+'</div>';
  }).join("");
  el.querySelectorAll(".note-row").forEach(row=>{
  const b=noteDraft.blocks[Number(row.dataset.noteIndex)],write=noteWritable(),on=(selector,fn)=>row.querySelector(selector)?.addEventListener("click",fn);
+ row.addEventListener("focusin",()=>selectNoteBlock(b.id));row.addEventListener("pointerdown",e=>{selectNoteBlock(b.id);if(write&&!e.target.closest("button,a,input,select,textarea,[contenteditable],audio,video,label")&&row.querySelector(".note-structured"))row.focus({preventScroll:true})});
+ on("[data-note-delete]",()=>deleteNoteBlock(b.id));
+ const file=row.querySelector("[data-note-file]");if(file)file.onchange=()=>{if(file.files?.[0])insertNoteScreenshot(file.files[0],b.id,true)};
  on("[data-note-insert]",e=>openNoteMenu(b,"after",e.currentTarget));on("[data-note-options]",e=>openNoteMenu(b,"actions",e.currentTarget));
  on(".note-fold",()=>{b.collapsed=!b.collapsed;if(write)markNoteDirty();renderNoteBlocks()});
  on("[data-open-note]",()=>selectNote(b.targetPage));on("[data-pick-page]",()=>pickNotePage(b));on("[data-set-url]",()=>setNoteUrl(b));
@@ -177,31 +202,33 @@ function renderNoteBlocks(){
  if(!write)return;
  row.querySelectorAll("[data-note-field]").forEach(edit=>{
  const key=edit.dataset.noteField,capture=()=>{const s=getSelection();if(s.rangeCount&&edit.contains(s.anchorNode)&&edit.contains(s.focusNode))noteSelection={edit,range:s.getRangeAt(0).cloneRange()}};
- edit.oninput=()=>{b[key]=cleanNoteHtml(edit.innerHTML);markNoteDirty();capture();if(key==="html")detectNoteSlash(b,edit)};
- edit.onkeyup=capture;edit.onmouseup=capture;edit.onfocus=capture;edit.onpaste=e=>{e.preventDefault();document.execCommand("insertText",false,e.clipboardData.getData("text/plain"))};edit.ondrop=e=>e.preventDefault();
+ edit.oninput=()=>{b[key]=cleanNoteHtml(edit.innerHTML);markNoteDirty("text:"+b.id+":"+key);capture();if(key==="html")detectNoteSlash(b,edit)};
+ edit.onkeyup=capture;edit.onmouseup=capture;edit.onfocus=capture;edit.onpaste=notePasteText;edit.ondrop=e=>e.preventDefault();
  edit.onkeydown=e=>{if(noteMenu&&noteMenuKey(e))return;if((e.ctrlKey||e.metaKey)&&e.key==="s"){e.preventDefault();saveTeamNote();return}if(key==="extra")return;
  const i=noteDraft.blocks.indexOf(b);
+ if(e.key==="Enter"&&!e.shiftKey&&row.querySelector(".note-structured")){e.preventDefault();addNoteBlock("paragraph",i+1);return}
  if(e.key==="Enter"&&!e.shiftKey&&!["code","mermaid","equation"].includes(b.type)){e.preventDefault();if(noteDraft.blocks.length>=250)return;const s=getSelection(),r=s.rangeCount?s.getRangeAt(0):null;if(!r||!edit.contains(r.startContainer))return;r.deleteContents();const tail=document.createRange();tail.selectNodeContents(edit);tail.setStart(r.startContainer,r.startOffset);const tmp=document.createElement("div");tmp.append(tail.extractContents());b.html=cleanNoteHtml(edit.innerHTML);const list=["bullet","number","check"].includes(b.type);if(list&&!notePlain(b.html).trim()&&!notePlain(tmp.innerHTML).trim()){b.type="paragraph";markNoteDirty();renderNoteBlocks();noteFocus(b.id);return}const next=makeNoteBlock(list?b.type:"paragraph");next.html=cleanNoteHtml(tmp.innerHTML);next.indent=b.indent;noteDraft.blocks.splice(i+1,0,next);markNoteDirty();renderNoteBlocks();noteFocus(next.id,true)}
- else if(e.key==="Backspace"&&!notePlain(edit.innerHTML).trim()&&i>0){e.preventDefault();noteDraft.blocks.splice(i,1);markNoteDirty();renderNoteBlocks();noteFocus(noteDraft.blocks[i-1].id)}
+ else if(e.key==="Backspace"&&!notePlain(edit.innerHTML).trim()&&i>0){e.preventDefault();deleteNoteBlock(b.id,true)}
+ else if(e.key==="Backspace"&&i>0&&noteCaretAtStart(edit)&&!row.querySelector(".note-structured")){const prev=noteDraft.blocks[i-1],prevEdit=noteEditor(prev.id);if(prevEdit&&!prevEdit.closest(".note-structured")&&!prev.type.startsWith("toggle")&&!b.type.startsWith("toggle")){e.preventDefault();const offset=notePlain(prev.html).length;prev.html=cleanNoteHtml(prev.html+b.html);noteDraft.blocks.splice(i,1);markNoteDirty();renderNoteBlocks();noteFocusOffset(prev.id,offset)}}
  else if(e.key==="Tab"&&["bullet","number","check"].includes(b.type)){e.preventDefault();b.indent=Math.max(0,Math.min(4,(Number(b.indent)||0)+(e.shiftKey?-1:1)));markNoteDirty();renderNoteBlocks();noteFocus(b.id)}
  };
  });
  row.querySelector(".note-checkbox")?.addEventListener("change",e=>{b.done=e.target.checked;row.querySelector(".note-block").classList.toggle("checked",b.done);markNoteDirty()});
- row.querySelectorAll("[data-cell]").forEach(x=>x.oninput=()=>{const [i,j]=x.dataset.cell.split(",").map(Number);b.cells[i][j]=x.textContent.slice(0,10000);markNoteDirty()});
+ row.querySelectorAll("[data-cell]").forEach(x=>x.oninput=()=>{const [i,j]=x.dataset.cell.split(",").map(Number);b.cells[i][j]=x.textContent.slice(0,10000);markNoteDirty("cell:"+b.id+":"+i+":"+j)});
  row.querySelectorAll("[data-table-add]").forEach(x=>x.onclick=()=>{if(x.dataset.tableAdd==="row"&&b.cells.length<100)b.cells.push(b.cells[0].map(()=>""));if(x.dataset.tableAdd==="col"&&b.cells[0].length<12)b.cells.forEach(r=>r.push(""));markNoteDirty();renderNoteBlocks()});
  row.querySelector(".note-view")?.addEventListener("change",e=>{b.view=e.target.value;markNoteDirty();renderNoteBlocks()});
- row.querySelectorAll("[data-entry]").forEach(x=>{x.oninput=()=>{b.entries[Number(x.dataset.entry)][x.dataset.col]=x.textContent.slice(0,10000);markNoteDirty()};x.onblur=()=>{if(b.type==="chart"||b.view!=="table")noteRefreshVisualization(row,b)}});
+ row.querySelectorAll("[data-entry]").forEach(x=>{x.oninput=()=>{b.entries[Number(x.dataset.entry)][x.dataset.col]=x.textContent.slice(0,10000);markNoteDirty("entry:"+b.id+":"+x.dataset.entry+":"+x.dataset.col)};x.onblur=()=>{if(b.type==="chart"||b.view!=="table")noteRefreshVisualization(row,b)}});
  on("[data-entry-add]",()=>{if(b.entries.length>=100)return;b.entries.push(noteEntry());markNoteDirty();renderNoteBlocks()});
  row.querySelectorAll("[data-entry-delete]").forEach(x=>x.onclick=()=>{b.entries.splice(Number(x.dataset.entryDelete),1);markNoteDirty();renderNoteBlocks()});
  on("[data-form-submit]",()=>{if(b.entries.length>=100)return;const name=row.querySelector("[data-form-name]").value.trim();if(!name)return;b.entries.push({...noteEntry(),name,notes:row.querySelector("[data-form-notes]").value});markNoteDirty();renderNoteBlocks()});
  row.querySelectorAll("[data-tab]").forEach(x=>x.onclick=()=>{b.active=Number(x.dataset.tab);markNoteDirty();renderNoteBlocks()});
- row.querySelectorAll("[data-section-title]").forEach(x=>x.oninput=()=>{b.sections[Number(x.dataset.sectionTitle)].title=x.value;markNoteDirty()});
- row.querySelectorAll("[data-section-body]").forEach(x=>{x.oninput=()=>{b.sections[Number(x.dataset.sectionBody)].html=cleanNoteHtml(x.innerHTML);markNoteDirty()};x.onpaste=e=>{e.preventDefault();document.execCommand("insertText",false,e.clipboardData.getData("text/plain"))}});
+ row.querySelectorAll("[data-section-title]").forEach(x=>x.oninput=()=>{b.sections[Number(x.dataset.sectionTitle)].title=x.value;markNoteDirty("section-title:"+b.id+":"+x.dataset.sectionTitle)});
+ row.querySelectorAll("[data-section-body]").forEach(x=>{x.oninput=()=>{b.sections[Number(x.dataset.sectionBody)].html=cleanNoteHtml(x.innerHTML);markNoteDirty("section:"+b.id+":"+x.dataset.sectionBody)};x.onpaste=notePasteText});
  });
 }
 function noteRefreshVisualization(row,b){const old=row.querySelector(".note-bars,.note-donut,.note-line-chart,.note-chart-number,.note-data-grid,.note-data-gallery,.note-data-feed,.note-data-list");if(!old)return;const div=document.createElement("div");div.innerHTML=b.type==="chart"?noteChart(b,noteRowData(b)):noteDataView(b);if(div.firstElementChild){const legend=row.querySelector(".note-chart-legend");if(legend)legend.remove();old.replaceWith(...div.childNodes)}}
 function noteEntry(){return {name:"",status:"",date:"",value:"",notes:"",location:""}}
-function setNoteUrl(b){const value=prompt("HTTP(S) URL",b.url||"");if(value===null)return;const u=noteUrl(value);if(!u){toast("Enter a valid HTTP or HTTPS URL",true);return}b.url=u;markNoteDirty();renderNoteBlocks()}
+function setNoteUrl(b){const value=prompt("HTTP(S) URL",b.url||"");if(value===null)return;const u=noteUrl(value);if(!u){toast("Enter a valid HTTP or HTTPS URL",true);return}b.url=u;delete b.imageId;markNoteDirty();renderNoteBlocks()}
 function pickNotePage(b){const rows=noteRecords().filter(r=>r.id!==noteId);if(!rows.length){toast("Create another document first",true);return}const answer=prompt("Choose a document by number:\n"+rows.map((r,i)=>(i+1)+". "+r.data.title).join("\n"));const r=rows[Number(answer)-1];if(r){b.targetPage=r.id;markNoteDirty();renderNoteBlocks()}}
 const noteCommands=[];
 function noteCmd(group,label,type,icon,options={}){noteCommands.push({group,label,type,icon,...options})}
@@ -253,10 +280,11 @@ async function makeLinkedNote(b,db){
 }
 function applyNoteCommand(c){
  if(!noteMenu||!c)return;const {b:original,mode,range}=noteMenu;const index=noteDraft.blocks.indexOf(original);if(index<0)return;
- if(range&&range.startContainer.isConnected){range.deleteContents();const ed=noteEditor(original.id);if(ed)original.html=cleanNoteHtml(ed.innerHTML)}
+ if(range&&range.startContainer.isConnected){range.deleteContents();const ed=noteEditor(original.id);if(ed)original.html=cleanNoteHtml(ed.innerHTML);noteHistoryPresent=JSON.stringify(noteDraft);noteHistoryGroup=""}
  dismissNoteMenu();let b=original;
  if(c.type==="moveUp"||c.type==="moveDown"){const j=index+(c.type==="moveUp"?-1:1);if(j>=0&&j<noteDraft.blocks.length)[noteDraft.blocks[index],noteDraft.blocks[j]]=[noteDraft.blocks[j],noteDraft.blocks[index]];markNoteDirty();renderNoteBlocks();noteFocus(b.id);return}
- if(c.type==="delete"||c.type==="duplicate"){if(c.type==="delete")noteDraft.blocks.splice(index,1);else if(noteDraft.blocks.length<250)noteDraft.blocks.splice(index+1,0,{...structuredClone(b),id:crypto.randomUUID()});if(!noteDraft.blocks.length)noteDraft.blocks.push(makeNoteBlock());markNoteDirty();renderNoteBlocks();return}
+ if(c.type==="delete"){deleteNoteBlock(b.id);return}
+ if(c.type==="duplicate"){if(noteDraft.blocks.length<250)noteDraft.blocks.splice(index+1,0,{...structuredClone(b),id:crypto.randomUUID()});if(!noteDraft.blocks.length)noteDraft.blocks.push(makeNoteBlock());markNoteDirty();renderNoteBlocks();return}
  if(c.type==="color"||c.type==="bg"){b[c.type]=c.color;markNoteDirty();renderNoteBlocks();noteFocus(b.id);return}
  if(["mentionPerson","mentionPage","date","emoji","inlineEquation"].includes(c.type)){
  const val=prompt(({mentionPerson:"Player name",mentionPage:"Document name",date:"Date (YYYY-MM-DD)",emoji:"Emoji",inlineEquation:"Equation"})[c.type],c.type==="date"?new Date().toISOString().slice(0,10):"");if(val)b.html=cleanNoteHtml(b.html+esc(c.type.startsWith("mention")?"@"+val:val));markNoteDirty();renderNoteBlocks();noteFocus(b.id);return}
@@ -275,3 +303,94 @@ document.addEventListener("selectionchange",()=>{
  const old=document.getElementById("noteFormatBubble");old?.remove();if(typeof page==="undefined"||page!=="teamnote"||!noteWritable()||noteMenu)return;const s=getSelection();if(!s.rangeCount||s.isCollapsed)return;const a=s.anchorNode?.parentElement?.closest("[data-note-field]"),f=s.focusNode?.parentElement?.closest("[data-note-field]");if(!a||a!==f)return;
  const range=s.getRangeAt(0).cloneRange();noteSelection={edit:a,range};const rect=range.getBoundingClientRect(),box=document.createElement("div");box.id="noteFormatBubble";box.className="note-format-bubble";box.innerHTML='<button data-f="bold" title="Bold"><b>B</b></button><button data-f="italic" title="Italic"><i>I</i></button><button data-f="underline" title="Underline"><u>U</u></button><button data-f="strikeThrough" title="Strikethrough"><s>S</s></button><button data-f="createLink" title="Link">↗</button><button data-f="removeFormat" title="Clear formatting">×</button>';document.body.append(box);box.style.left=Math.max(8,Math.min(rect.left,innerWidth-box.offsetWidth-8))+"px";box.style.top=Math.max(8,rect.top-box.offsetHeight-7)+"px";box.querySelectorAll("button").forEach(x=>{x.onmousedown=e=>e.preventDefault();x.onclick=()=>formatNote(x.dataset.f)})
 });
+
+// Block selection is independent from the caret inside editable text.
+function selectNoteBlock(id){
+ noteSelectedBlock=id;
+ document.querySelectorAll(".note-row").forEach(row=>row.classList.toggle("note-selected",row.dataset.noteBlockId===id));
+}
+function deleteNoteBlock(id,preferPrevious=false){
+ if(!noteWritable()||!noteDraft)return;const i=noteDraft.blocks.findIndex(b=>b.id===id);if(i<0)return;
+ noteDraft.blocks.splice(i,1);if(!noteDraft.blocks.length)noteDraft.blocks.push(makeNoteBlock());
+ const next=noteDraft.blocks[Math.max(0,Math.min(preferPrevious?i-1:i,noteDraft.blocks.length-1))];
+ noteSelectedBlock=next.id;markNoteDirty();renderNoteBlocks();noteFocus(next.id,!preferPrevious);
+}
+function noteCaretAtStart(edit){
+ const s=getSelection();if(!s.rangeCount||!s.isCollapsed||!edit.contains(s.anchorNode))return false;
+ const r=document.createRange();r.selectNodeContents(edit);r.setEnd(s.anchorNode,s.anchorOffset);return r.toString().length===0;
+}
+function noteFocusOffset(id,offset){
+ noteFocus(id,true);const edit=noteEditor(id);if(!edit)return;
+ const w=document.createTreeWalker(edit,NodeFilter.SHOW_TEXT);let node;while((node=w.nextNode())){if(offset<=node.length){const r=document.createRange();r.setStart(node,offset);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r);return}offset-=node.length}noteFocus(id);
+}
+function notePasteText(e){
+ if(e.defaultPrevented)return;e.preventDefault();
+ const html=e.clipboardData?.getData("text/html"),plain=e.clipboardData?.getData("text/plain")||"";
+ const safe=html?cleanNoteHtml(html):"";
+ if(safe&&notePlain(safe).trim()&&e.currentTarget.getAttribute("contenteditable")!=="plaintext-only")document.execCommand("insertHTML",false,safe);
+ else document.execCommand("insertText",false,plain);
+}
+// Browser-side raster conversion keeps clipboard uploads small and strips metadata.
+async function encodeNoteImage(file){
+ if(!file||!/^image\/(png|jpeg|webp|bmp|gif)$/i.test(file.type)||file.size>30*1024*1024)throw Error("Choose a raster image under 30 MB.");
+ const url=URL.createObjectURL(file);let img;
+ try{img=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error("Could not read the screenshot."));im.src=url});}
+ finally{URL.revokeObjectURL(url)}
+ if(!img.naturalWidth||!img.naturalHeight)throw Error("Empty image.");
+ const c=document.createElement("canvas"),ctx=c.getContext("2d");if(!ctx)throw Error("Image conversion is unavailable.");
+ let size=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight));
+ for(let attempt=0;attempt<7;attempt++){
+  c.width=Math.max(1,Math.round(img.naturalWidth*size));c.height=Math.max(1,Math.round(img.naturalHeight*size));ctx.drawImage(img,0,0,c.width,c.height);
+  for(const quality of [.92,.82,.7,.56]){
+   const data=c.toDataURL("image/webp",quality),match=data.match(/^data:(image\/(?:webp|png|jpeg));base64,(.+)$/);
+   if(match&&match[2].length<=1000000)return {mime:match[1],base64:match[2]};
+  }
+  size*=.78;
+ }
+ throw Error("Screenshot is too large to store. Try cropping it first.");
+}
+async function insertNoteScreenshot(file,anchorId=noteSelectedBlock,replace=false){
+ if(!noteWritable()||!noteId||!noteDraft)return;
+ const pageId=noteId;if(noteUploads){toast("Wait for the current image upload to finish.",true);return}
+ if(noteDraft.blocks.length>=250&&!replace){toast("Page block limit reached",true);return}
+ noteUploads++;updateNoteHistoryButtons();noteStatus("Uploading image…");
+ try{
+  const encoded=await encodeNoteImage(file);
+  const result=await request({action:"noteImageUpload",noteId:pageId,...encoded});
+  if(noteId!==pageId||!noteDraft)return;
+  if(!result.id)throw Error("Upload did not return an image.");
+  dismissNoteMenu();
+  const anchor=noteBlock(anchorId),i=anchor?noteDraft.blocks.indexOf(anchor):-1;
+  let b;
+  if(anchor&&(replace&&anchor.type==="image"||anchor.type==="paragraph"&&!notePlain(anchor.html).trim())){b=anchor;b.type="image";}
+  else{if(noteDraft.blocks.length>=250)throw Error("Page block limit reached");b=makeNoteBlock("image");noteDraft.blocks.splice(i<0?noteDraft.blocks.length:i+1,0,b)}
+  b.imageId=result.id;delete b.url;
+  const pos=noteDraft.blocks.indexOf(b);let next=noteDraft.blocks[pos+1];
+  if(!replace&&!next&&noteDraft.blocks.length<250){next=makeNoteBlock();noteDraft.blocks.push(next)}
+  markNoteDirty();renderNoteBlocks();noteFocus(replace?b.id:next?.id||b.id,true);toast("Screenshot inserted");
+ }catch(e){toast(e.message||"Unable to upload screenshot",true)}
+ finally{noteUploads--;updateNoteHistoryButtons();noteStatus(noteConflict?"Conflict — copy or reload before editing again":noteDirty?"Unsaved changes":"Saved")}
+}
+document.addEventListener("paste",e=>{
+ if(typeof page==="undefined"||page!=="teamnote"||!noteWritable()||!noteDraft)return;
+ const target=e.target;if(!target.closest?.(".note-paper")&&target!==document.body)return;
+ const file=Array.from(e.clipboardData?.items||[]).find(x=>x.kind==="file"&&x.type.startsWith("image/"))?.getAsFile()||Array.from(e.clipboardData?.files||[]).find(x=>x.type.startsWith("image/"));
+ if(!file)return;e.preventDefault();e.stopPropagation();
+ const anchor=target.closest?.("[data-note-block-id]")?.dataset.noteBlockId||noteSelectedBlock;
+ insertNoteScreenshot(file,anchor);
+},true);
+document.addEventListener("keydown",e=>{
+ if(typeof page==="undefined"||page!=="teamnote"||!noteWritable()||!noteDraft)return;
+ const target=e.target,inEditor=target.closest?.(".note-paper,#noteSlashMenu,#noteFormatBubble"),mod=e.ctrlKey||e.metaKey,key=e.key.toLowerCase();
+ if(!inEditor)return;
+ if(mod&&!e.altKey&&(key==="z"||key==="y")){e.preventDefault();e.stopPropagation();dismissNoteMenu();noteHistoryStep(key==="y"||e.shiftKey);return}
+ if(mod&&key==="s"){e.preventDefault();e.stopPropagation();saveTeamNote();return}
+ const row=target.closest?.(".note-row");
+ if(row&&e.key==="Escape"&&!noteMenu&&target!==row){e.preventDefault();e.stopPropagation();selectNoteBlock(row.dataset.noteBlockId);row.focus({preventScroll:true});return}
+ if(row&&target===row&&(e.key==="Delete"||e.key==="Backspace")){e.preventDefault();e.stopPropagation();deleteNoteBlock(row.dataset.noteBlockId);return}
+ if(row&&target===row&&e.key==="Enter"){e.preventDefault();addNoteBlock("paragraph",Number(row.dataset.noteIndex)+1)}
+},true);
+document.addEventListener("beforeinput",e=>{
+ if(typeof page==="undefined"||page!=="teamnote"||!noteWritable()||!e.target.closest?.(".note-paper")||!["historyUndo","historyRedo"].includes(e.inputType))return;
+ e.preventDefault();noteHistoryStep(e.inputType==="historyRedo");
+},true);
