@@ -1,5 +1,19 @@
 const ts=require('typescript'),fs=require('node:fs'),assert=require('node:assert/strict'),{DatabaseSync}=require('node:sqlite');
 const db=new DatabaseSync(':memory:');for(const f of fs.readdirSync('drizzle').filter(x=>x.endsWith('.sql')).sort())db.exec(fs.readFileSync('drizzle/'+f,'utf8'));
+// Test the one-time migration against populated data before running API tests.
+const legacy=new DatabaseSync(':memory:');
+for(const f of fs.readdirSync('drizzle').filter(x=>x.endsWith('.sql')&&!x.startsWith('0007')).sort())legacy.exec(fs.readFileSync('drizzle/'+f,'utf8'));
+const original={title:'Existing tactic',map:'de_mirage',side:'T',description:'Keep',board:{v:1,map:'de_mirage',notes:'Keep notes',elements:[{icon:'flash',x:30,y:40}]}};
+for(const [i,status] of ['Draft','Testing','Match-ready',undefined,'For Review'].entries())legacy.prepare("INSERT INTO records (id,kind,data,author,updated_by,created,updated,version) VALUES (?,?,?,?,?,?,?,?)").run('strat'+i,'strategy',JSON.stringify({...original,status}),'a','a',1,2,5);
+legacy.prepare("INSERT INTO records (id,kind,data,author,updated_by,created,updated,version) VALUES (?,?,?,?,?,?,?,?)").run('note','teamnote',JSON.stringify({title:'Leave untouched',status:'Draft'}),'a','a',1,2,5);
+legacy.prepare("INSERT INTO comments VALUES (?,?,?,?,?)").run('c','strat0','a','Keep discussion',3);
+const rowsBefore=legacy.prepare("SELECT * FROM records ORDER BY id").all(),commentsBefore=legacy.prepare("SELECT * FROM comments").all();
+legacy.exec(fs.readFileSync('drizzle/0007_strategy_review_workflow.sql','utf8'));
+const rowsAfter=legacy.prepare("SELECT * FROM records ORDER BY id").all();
+assert.equal(rowsAfter.length,rowsBefore.length);
+for(let i=0;i<rowsBefore.length;i++){const b=rowsBefore[i],a=rowsAfter[i];if(b.kind!=='strategy'){assert.deepEqual(a,b);continue}const before=JSON.parse(b.data),after=JSON.parse(a.data);assert.deepEqual(after,{...before,status:'For Review'});assert.deepEqual({...a,data:b.data,version:b.version},{...b});assert.equal(a.version,b.version+(before.status==='For Review'?0:1));}
+assert.deepEqual(legacy.prepare("SELECT * FROM comments").all(),commentsBefore);
+console.log('PASS: migration preserves every strategy ID, diagram, note, comment, author and timestamp; non-strategy records unchanged');
 const fakeDB={prepare(sql){let a=[];return {bind(...args){a=args;return this},async first(){return db.prepare(sql).get(...a)||null},async run(){return {meta:{changes:Number(db.prepare(sql).run(...a).changes)}}},async all(){return {results:db.prepare(sql).all(...a)}}}},async batch(stmts){const out=[];db.exec('BEGIN');try{for(const s of stmts)out.push(await s.all());db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}};
 const env={DB:fakeDB,STRATBOARD_OWNER_EMAIL:'owner@example.test'};
 function load(file,imports={}){let code=fs.readFileSync(file,'utf8').replace('import { env } from "cloudflare:workers";','').replace('import {env} from "cloudflare:workers";','');let exports={};let c=ts.transpileModule(code,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;new Function('exports','env','require',c)(exports,env,x=>{if(x in imports)return imports[x];throw Error('unexpected import '+x)});return exports;}
@@ -29,7 +43,11 @@ const get=(id)=>call(team,undefined,id),post=d=>call(team,d),login=async(usernam
  assert.equal((await post({action:'accountCreate',username:'packy',name:'Packy',role:'player',password:'Temporary-pass-1'}))[0],201);
  const account=(await get())[1].access.accounts[0];assert.equal(account.username,'packy');assert.equal(account.password_hash,undefined);
  assert.equal((await post({action:'accountCreate',username:'admin',name:'Admin',role:'owner',password:'Temporary-pass-1'}))[0],400);
- const [sc,created]=await post({action:'create',kind:'strategy',data:{title:'Default',map:'de_mirage',side:'T',status:'Match-ready'}});assert.equal(sc,201);
+ const [sc,created]=await post({action:'create',kind:'strategy',data:{title:'Default',map:'de_mirage',side:'T',status:'Match-ready'}});assert.equal(sc,201);assert.equal(created.status,'For Review');
+ assert.equal((await post({action:'strategyStatus',id:created.id,version:1,status:'Match Ready'}))[0],400);
+ let promoted=await post({action:'strategyStatus',id:created.id,version:1,status:'Ready to Test'});assert.equal(promoted[0],200);assert.equal(promoted[1].status,'Ready to Test');
+ assert.equal((await post({action:'strategyStatus',id:created.id,version:1,status:'Match Ready'}))[0],409);
+ promoted=await post({action:'strategyStatus',id:created.id,version:2,status:'Match Ready'});assert.equal(promoted[0],200);assert.equal((await get(created.id))[1].record.data.status,'Match Ready');
  const noteData={title:'Team protocols',blocks:[{id:'one',type:'h1',html:'Defaults'},{id:'two',type:'check',html:'Review demo',done:false}]};
  const noteCreate=await post({action:'create',kind:'teamnote',data:noteData});assert.equal(noteCreate[0],201);
  const noteId=noteCreate[1].id;assert.deepEqual((await get(noteId))[1].record.data,noteData);
@@ -71,10 +89,10 @@ const get=(id)=>call(team,undefined,id),post=d=>call(team,d),login=async(usernam
  assert.deepEqual((await get(noteId))[1].record.data.blocks,noteChanged.blocks);
 
  assert.equal((await post({action:'accountDelete',id:account.id}))[0],403);
- let r=(await get(created.id))[1].record;let board={v:1,name:'Default',map:'de_mirage',notes:'',elements:[]};
+ let r=(await get(created.id))[1].record;assert.equal((await post({action:'strategyStatus',id:r.id,version:r.version,status:'For Review'}))[0],403);let board={v:1,name:'Default',map:'de_mirage',notes:'',elements:[]};
  assert.equal((await post({action:'board',id:r.id,version:r.version,board}))[0],200);
  assert.equal((await post({action:'board',id:r.id,version:r.version,board}))[0],409);
- assert.equal((await get(created.id))[1].record.data.status,'Testing');
+ assert.equal((await get(created.id))[1].record.data.status,'For Review');
  assert.equal((await call(team,{action:'profile',name:'Bad'},null,'https://evil.test'))[0],403);
  old=cookie;cookie='';owner=true;assert.equal((await post({action:'accountReset',id:account.id,password:'Temporary-pass-3'}))[0],200);
  owner=false;cookie=old;assert.equal((await get())[0],401);cookie='';assert.equal((await login('packy','Private-pass-2'))[0],401);
