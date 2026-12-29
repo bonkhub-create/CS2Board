@@ -183,3 +183,72 @@ body.tactical{
 @media(min-width:1150px){.tactical #toolpanel .board-home{gap:9px;padding:0 8px}}
 .tactical #popout-player{z-index:1000;transform:none;max-height:calc(100dvh - 16px);overflow-y:auto}
 .tactical #popout-player.open{transform:none}
+
+/* Export preview — the exact existing tactical export composition, without editor chrome. */
+.tactical #export-preview[hidden]{display:none}
+body.tactical.export-preview-mode{height:auto;min-height:100vh;overflow:auto;background:#110c11;padding:12px;box-sizing:border-box}
+.tactical.export-preview-mode #app{position:fixed;left:-200vw;top:0;width:100vw;height:100vh;visibility:hidden;pointer-events:none}
+.tactical.export-preview-mode #tooltip,.tactical.export-preview-mode #toast{display:none!important}
+.tactical #export-preview{display:flex;flex-direction:column;align-items:center;gap:12px}
+.tactical #export-preview-image{width:100%;display:flex;justify-content:center}
+.tactical #export-preview-image canvas{display:block;max-width:100%;height:auto;object-fit:contain}
+.tactical #export-preview-status{padding:16px;color:#d1ac81;text-align:center}
+.tactical #export-preview-status[hidden],.tactical #export-preview-download[hidden]{display:none}
+.workspace #detail.strategy-detail{width:min(1260px,94vw);max-width:94vw}
+.workspace .strategy-preview{margin-bottom:20px;padding:16px}
+.workspace .strategy-preview-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.workspace .strategy-preview-actions{display:flex;gap:8px;flex-wrap:wrap}
+.workspace .strategy-preview-frame{width:100%;height:min(70vh,760px);min-height:340px;border:1px solid #64474a;background:#110c11;border-radius:3px}
+.workspace .admin-nav[hidden]{display:none!important}
+
+/* Shared team document editor. */
+.workspace .notes-shell{display:grid;grid-template-columns:minmax(180px,245px) minmax(0,1fr);gap:18px;align-items:start}
+.workspace .notes-pages{padding:16px;position:sticky;top:18px;min-width:0}
+.workspace .notes-pages-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:15px}
+.workspace .notes-pages-head h2{font-family:var(--g-title);font-size:20px;margin:0}
+.workspace #noteSearch{width:100%;margin-bottom:12px;min-width:0}
+.workspace #notePageList{display:flex;flex-direction:column;gap:4px;max-height:65vh;overflow-y:auto}
+.workspace .note-page{display:flex;gap:8px;align-items:center;border:1px solid transparent;border-radius:3px;padding:11px 9px;background:transparent;text-align:left;color:var(--text);width:100%;font-size:14px;overflow-wrap:anywhere}
+.workspace .note-page span:first-child{color:var(--g-brass);flex:none}
+.workspace .note-page:hover,.workspace .note-page.selected{background:#39202b;border-color:#79534e}
+.workspace .notes-document{min-height:72vh;padding:30px clamp(18px,4vw,58px);min-width:0}
+.workspace .note-top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:15px}
+.workspace .note-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.workspace #noteStatus{color:#c7a36e;font-size:12px;max-width:240px}
+.workspace .note-actions button{font-size:12px;min-height:30px;padding:6px 9px}
+.workspace .note-title{font-family:var(--g-title);font-size:clamp(28px,3vw,44px);font-weight:700;width:100%;padding:15px 0 5px;border:0!important;background:transparent!important;color:var(--text);outline:none}
+.workspace .note-meta{font-size:12px;padding-bottom:22px}
+.workspace .note-format{display:flex;gap:5px;flex-wrap:wrap;border:1px solid var(--line);background:#1b131b;padding:6px;margin-bottom:16px}
+.workspace .note-format button,.workspace .note-block-tools button{border:1px solid transparent;background:transparent;color:var(--g-ivory);padding:5px 8px;border-radius:3px;cursor:pointer}
+.workspace .note-format button:hover,.workspace .note-block-tools button:hover{background:#3b222d;border-color:#76524e}
+.workspace .note-row{position:relative;border-left:2px solid transparent;padding:8px 0 8px 10px;min-width:0}
+.workspace .note-row:hover,.workspace .note-row:focus-within{border-color:#6a454b}
+.workspace .note-block-tools{display:flex;gap:3px;align-items:center;flex-wrap:wrap;opacity:.55;font-size:11px;margin-bottom:5px}
+.workspace .note-row:hover .note-block-tools,.workspace .note-row:focus-within .note-block-tools{opacity:1}
+.workspace .note-block-tools select{font-size:11px;padding:3px 6px;max-width:136px}
+.workspace .note-block-tools button{padding:3px 6px;min-width:24px}
+.workspace .note-block-tools button:disabled{opacity:.3;cursor:default}
+.workspace .note-block{display:flex;align-items:flex-start;gap:10px;overflow-wrap:anywhere}
+.workspace .note-content{flex:1;min-width:0;min-height:24px;line-height:1.65;outline:none;white-space:pre-wrap}
+.workspace .note-content[contenteditable=true]:empty::before,.workspace .note-content[contenteditable=plaintext-only]:empty::before{content:attr(data-placeholder);color:#887879;pointer-events:none}
+.workspace .note-content:focus{box-shadow:0 1px #8e624c}
+.workspace .note-content a{color:#dec28b;text-decoration:underline}
+.workspace .note-content ul,.workspace .note-content ol{padding-left:22px}
+.workspace .note-h1 .note-content{font-family:var(--g-title);font-size:30px;font-weight:bold;line-height:1.3}
+.workspace .note-h2 .note-content{font-family:var(--g-title);font-size:24px;font-weight:bold;line-height:1.35}
+.workspace .note-h3 .note-content{font-family:var(--g-title);font-size:19px;font-weight:bold}
+.workspace .note-prefix{color:#d3b17e;padding-top:2px;min-width:20px}
+.workspace .note-checkbox{width:17px;height:17px;margin-top:5px;accent-color:#b99665;flex:none}
+.workspace .note-block.checked .note-content{text-decoration:line-through;color:var(--muted)}
+.workspace .note-quote{border-left:3px solid #b28e63;padding:4px 14px;color:#d2bfab;font-style:italic}
+.workspace .note-callout{background:#32202a;border:1px solid #68464b;padding:12px;border-radius:3px}
+.workspace .note-code{background:#100c11;border:1px solid #4f373f;padding:12px;border-radius:3px;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.workspace .note-divider hr{border:0;border-top:1px solid #79534e;width:100%;margin:12px 0}
+.workspace .note-add{display:flex;gap:8px;align-items:center;margin:16px 0 4px;flex-wrap:wrap}
+@media(max-width:850px){.workspace .notes-shell{grid-template-columns:1fr}.workspace .notes-pages{position:static}.workspace #notePageList{max-height:210px}.workspace .notes-document{padding:18px}.workspace .note-block-tools{opacity:1}.workspace .strategy-preview-frame{height:60vh;min-height:300px}}
+
+.tactical.export-preview-mode.export-embedded #export-preview-image canvas{width:auto;max-height:calc(100dvh - 72px);max-width:100%;height:auto;object-fit:contain}
+.workspace .board-readable-notes{margin-top:16px;overflow-wrap:anywhere;line-height:1.6}.workspace .board-readable-notes p{margin:6px 0}.workspace .board-readable-notes ul,.workspace .board-readable-notes ol{padding-left:24px}
+
+.tactical #export-preview-controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.tactical #export-preview-controls[hidden]{display:none}.tactical #export-preview-image.actual-size{justify-content:flex-start;overflow:auto;max-height:calc(100dvh - 76px)}.tactical.export-preview-mode #export-preview-image.actual-size canvas{max-width:none;max-height:none;flex:none;width:auto;height:auto}
+.workspace .note-block-tools select{height:26px;min-height:26px;line-height:1.15}.workspace .note-block-tools{margin-bottom:4px}.workspace .note-row{padding-top:5px;padding-bottom:7px}
