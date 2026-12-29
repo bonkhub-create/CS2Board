@@ -635,6 +635,7 @@ body{background:var(--bg0);color:var(--text1)}
 
   <!-- ── Left tool panel (desktop) ── -->
   <div id="toolpanel">
+    <a href="/workspace.html" class="board-brand board-home" title="Return to team workspace" aria-label="Team HQ"><span class="tb-icon" aria-hidden="true">▰</span><span class="tb-label">Team HQ</span></a>
     <div class="tp-section">
       <div class="tp-label">Tools</div>
       <div class="tb-btn active" data-tool="draw" data-tip="Draw Freehand Path"><span class="tb-icon">
@@ -660,12 +661,13 @@ body{background:var(--bg0);color:var(--text1)}
           <text x="12" y="8" font-size="5" fill="rgba(255,255,255,0.85)" stroke="none" text-anchor="middle" font-family="sans-serif">3.2s</text>
         </svg>
       </span><span class="tb-label">Timing Tool</span></div>
+      <button type="button" class="tb-btn active" id="spawns-btn" aria-pressed="true" data-tip="Toggle Spawn Points"><span class="tb-icon" aria-hidden="true">◎</span><span class="tb-label">Spawns</span></button>
 
     </div>
     <div class="tp-sep"></div>
     <div class="tp-section">
       <div class="tp-label">Players</div>
-      <div class="tb-btn" data-tool="teammate" id="btn-teammate" data-tip="Click to place • hold and drag to aim"><span class="tb-icon">
+      <div class="tb-btn" data-tool="teammate" id="btn-teammate" role="button" tabindex="0" aria-haspopup="true" aria-controls="popout-player" aria-expanded="false" data-tip="Choose teammate • hold and drag to aim"><span class="tb-icon">
         <svg id="teammate-icon" viewBox="0 0 24 24" width="26" height="26">
           <circle cx="12" cy="12" r="9" id="teammate-fill" fill="#0e2f50" stroke="#4a9ed8" stroke-width="2"/>
           <circle cx="12" cy="10" r="3.5" fill="#4a9ed8" opacity="0.9"/>
@@ -717,7 +719,7 @@ body{background:var(--bg0);color:var(--text1)}
   <div id="main">
     <!-- Desktop top bar -->
     <div id="topbar">
-      <a href="/workspace.html" class="board-brand" title="Return to team workspace"><span>▰</span> Team HQ</a><span id="team-context"></span>
+      <span id="team-context"></span>
       <input id="sname" placeholder="Strategy name..." value="New Strategy" data-tip="Name Your Strategy"/>
       <div class="tsep"></div>
       <select id="map-sel" data-tip="Switch Map">
@@ -746,8 +748,6 @@ body{background:var(--bg0);color:var(--text1)}
       <button class="top-btn team-save" id="save-team-btn" data-tip="Save this diagram to the shared playbook">Add to playbook</button>
       <button class="top-btn" id="new-btn" data-tip="New Board">New</button>
       <button class="top-btn" id="library-btn" data-tip="Browse Saved Strats">Library</button>
-      <div class="tsep"></div>
-      <button class="top-btn active" id="spawns-btn" data-tip="Toggle Spawn Points">Spawns</button>
     </div>
 
     <!-- Mobile top strip -->
@@ -873,7 +873,7 @@ body{background:var(--bg0);color:var(--text1)}
       </div>
       <div class="mob-sep"></div>
       <!-- Players -->
-      <div class="mb" data-mob-tool="teammate" title="Teammate">
+      <div class="mb" data-mob-tool="teammate" role="button" tabindex="0" aria-haspopup="true" aria-controls="popout-player" aria-expanded="false" title="Teammate">
         <svg viewBox="0 0 24 24" width="22" height="22">
           <circle cx="12" cy="12" r="9" fill="#0e2f50" stroke="#4a9ed8" stroke-width="2"/>
           <circle cx="12" cy="10" r="3.5" fill="#4a9ed8"/>
@@ -900,9 +900,9 @@ body{background:var(--bg0);color:var(--text1)}
           <path d="M12 21 C8 21 6 18.5 6 16 C6 13 8 11.5 9 9.5 C9.5 11.5 10 12 11 12 C10 10 10.5 7 12 4 C12 7 13.5 8.5 14.5 10 C16 8.5 16 6.5 15.5 5 C17.5 7 18 10 18 12.5 C18 16 16.5 19 14 20.5 C14.5 19 14 17.5 13 17 C13.5 18.5 13 20 12 21Z"/>
         </svg>
       </div>
-      <div class="mb" data-mob-tool="flash" title="Flash"><span aria-hidden="true" class="utility-symbol flash"></span>
-      <div class="mb" data-mob-tool="nade" title="HE"><span aria-hidden="true" class="utility-symbol nade"></span>
-      <div class="mb" data-mob-tool="bomb" title="Bomb"><span aria-hidden="true" class="utility-symbol bomb"></span>
+      <div class="mb" data-mob-tool="flash" title="Flash"><span aria-hidden="true" class="utility-symbol flash"></span></div>
+      <div class="mb" data-mob-tool="nade" title="HE"><span aria-hidden="true" class="utility-symbol nade"></span></div>
+      <div class="mb" data-mob-tool="bomb" title="Bomb"><span aria-hidden="true" class="utility-symbol bomb"></span></div>
       <div class="mb" data-mob-tool="sniper" title="AWP">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
           <circle cx="12" cy="12" r="7"/>
@@ -2538,6 +2538,7 @@ function setPlayerColor(colorKey,fromRoster=false){
   if(fill){fill.setAttribute('fill',pc.fill);fill.setAttribute('stroke',pc.stroke);}
   const icon=document.getElementById('teammate-icon');
   if(icon){icon.querySelectorAll('circle:not(#teammate-fill),path').forEach(el=>{el.setAttribute('fill',pc.stroke);});}
+  const mobileIcon=document.querySelector('[data-mob-tool="teammate"] svg');if(mobileIcon){const ring=mobileIcon.querySelector('circle');ring?.setAttribute('fill',pc.fill);ring?.setAttribute('stroke',pc.stroke);mobileIcon.querySelectorAll('circle:not(:first-child),path').forEach(el=>el.setAttribute('fill',pc.stroke));}
 }
 document.getElementById('map-sel').addEventListener('change',e=>{currentMap=e.target.value;mapLoaded=false;loadMap(currentMap);});
 document.getElementById('undo-btn').addEventListener('click',undo);
@@ -2547,7 +2548,8 @@ document.getElementById('export-btn').addEventListener('click',doExport);
 document.getElementById('save-btn').addEventListener('click',doSave);
 document.getElementById('new-btn').addEventListener('click',doNew);
 document.getElementById('library-btn').addEventListener('click',openLibrary);
-document.getElementById('spawns-btn').addEventListener('click',()=>{ showSpawns=!showSpawns; document.getElementById('spawns-btn').classList.toggle('active',showSpawns); render(); });
+function toggleSpawns(){showSpawns=!showSpawns;const btn=document.getElementById('spawns-btn');btn.classList.toggle('active',showSpawns);btn.setAttribute('aria-pressed',String(showSpawns));render();}
+document.getElementById('spawns-btn').addEventListener('click',toggleSpawns);
 
 /* ═══════════════════════════════════════════
    SHARED ACTIONS
@@ -3198,7 +3200,7 @@ document.getElementById('mob-lib-btn').addEventListener('click',()=>{ closeSheet
 document.getElementById('mob-export-btn').addEventListener('click',()=>{ closeSheet('mob-actions-overlay'); doExport(); });
 document.getElementById('mob-share-btn').addEventListener('click',()=>{ closeSheet('mob-actions-overlay'); doShare(); });
 document.getElementById('mob-new-btn').addEventListener('click',()=>{ closeSheet('mob-actions-overlay'); doNew(); });
-document.getElementById('mob-spawns-btn').addEventListener('click',()=>{ showSpawns=!showSpawns; document.getElementById('spawns-btn')?.classList.toggle('active',showSpawns); render(); closeSheet('mob-actions-overlay'); showToast(showSpawns?'Spawns on ✓':'Spawns off'); });
+document.getElementById('mob-spawns-btn').addEventListener('click',()=>{ toggleSpawns(); closeSheet('mob-actions-overlay'); showToast(showSpawns?'Spawns on ✓':'Spawns off'); });
 document.getElementById('mob-clear-btn').addEventListener('click',()=>{ closeSheet('mob-actions-overlay'); doClear(); });
 
 // Sync mob-sname ↔ desktop sname
@@ -3356,12 +3358,12 @@ document.getElementById('confirm-bg').addEventListener('click',e=>{
     player:   document.getElementById('popout-player'),
     waypoint: document.getElementById('popout-waypoint'),
   };
-  let openPopout = null;
+  let openPopout = null, activeTrigger = null;
 
   // Position a popout to the right of a toolbar button
   function positionPopout(pop, btn){
     const br = btn.getBoundingClientRect();
-    const pr = pop.getBoundingClientRect();
+    const pr = {width:pop.offsetWidth,height:pop.offsetHeight};
     const top = br.top + br.height/2 - pr.height/2;
     const mobile=btn.dataset.mobTool==="teammate"; const left=mobile?br.left+br.width/2-pr.width/2:br.right+8;
     pop.style.top  = Math.max(8, Math.min(mobile?br.top-pr.height-10:top, window.innerHeight - pr.height - 8)) + 'px';
@@ -3375,16 +3377,18 @@ document.getElementById('confirm-bg').addEventListener('click',e=>{
     }
     closePop();
     openPopout = key;
-    _justOpened = true;
+    activeTrigger = btn;
+    if(key==="player")btn.setAttribute("aria-expanded","true");
     const pop = popouts[key];
     pop.classList.add('open');
-    requestAnimationFrame(()=> positionPopout(pop, btn));
+    positionPopout(pop, btn);
   }
 
   function closePop(){
     if(!openPopout) return;
     popouts[openPopout].classList.remove('open');
-    openPopout = null;
+    if(openPopout==='player')activeTrigger?.setAttribute('aria-expanded','false');
+    openPopout = null;activeTrigger=null;
   }
 
   // Wire tool buttons to open their popout
@@ -3398,6 +3402,7 @@ document.getElementById('confirm-bg').addEventListener('click',e=>{
   if(tmBtn) tmBtn.addEventListener('click', ()=> {syncRosterSelectors();openPop('player', tmBtn)});
   const mobileTm=document.querySelector('[data-mob-tool="teammate"]');
   if(mobileTm)mobileTm.addEventListener('click',()=>{syncRosterSelectors();openPop('player',mobileTm)});
+  for(const btn of [tmBtn,mobileTm])btn?.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();btn.click();}});
   // waypoint → waypoint colour popout
   const wpBtn = document.querySelector('[data-tool="waypoint"]');
   if(wpBtn) wpBtn.addEventListener('click', ()=> openPop('waypoint', wpBtn));
@@ -3433,27 +3438,19 @@ document.getElementById('confirm-bg').addEventListener('click',e=>{
     });
   });
 
-  // Close on click outside — skip the immediate click that opened the popout
-  let _justOpened = false;
-  document.addEventListener('click', ()=>{
-    if(_justOpened){ _justOpened=false; return; }
-    closePop();
+  // Keep the chooser open for its trigger click; dismiss only on outside clicks.
+  document.addEventListener('click', e=>{
+    if(openPopout&&!activeTrigger?.contains(e.target)&&!popouts[openPopout].contains(e.target))closePop();
   });
   // Prevent popout clicks from propagating to document
   Object.values(popouts).forEach(p=> p.addEventListener('click', e=> e.stopPropagation()));
   // Close on Escape
   document.addEventListener('keydown', e=>{ if(e.key==='Escape') closePop(); });
-  // Reposition on resize
-  window.addEventListener('resize', ()=>{
-    if(openPopout){
-      const btn = openPopout==='line'
-        ? document.querySelector('[data-tool="draw"]')
-        : openPopout==='player'
-        ? document.querySelector(popouts.player.classList.contains('mobile-pop')?'[data-mob-tool="teammate"]':'[data-tool="teammate"]')
-        : document.querySelector('[data-tool="waypoint"]');
-      if(btn) positionPopout(popouts[openPopout], btn);
-    }
-  });
+  // Track the actual button so the popout remains visible on both layouts.
+  function reposition(){if(openPopout&&activeTrigger){if(!activeTrigger.getClientRects().length)closePop();else positionPopout(popouts[openPopout],activeTrigger);}}
+  window.addEventListener('resize',reposition);
+  document.getElementById('toolpanel').addEventListener('scroll',reposition);
+
 })();
 
 // Controls key toggle
